@@ -1,0 +1,27 @@
+{% if status_on and status_rows %}
+<details class="sec">
+<summary><span class="st">Status</span><span class="sn">{{ status_rows | length }}</span></summary>
+<div class="sugwrap frz">
+<table class="sug stt">
+  <thead><tr>
+    <th scope="col">Ad</th>
+    <th scope="col">Verdict</th>
+    <th scope="col">Status</th>
+    <th scope="col" class="r">Spend</th>
+    <th scope="col" class="r">CPL</th>
+  </tr></thead>
+  <tbody>
+  {% for r in status_rows %}
+  <tr>
+    <td class="ref"><div>{{ cells.adname(r.ad_id, r.ad_name, r.account_id, r.platform, r.campaign_id, r.adset_id) }}</div>{% if r.campaign_name %}<div class="faint">{{ r.campaign_name }}</div>{% endif %}</td>
+    <td>{{ cells.pill(r) }}</td>
+    <td>{{ cells.status(r, request.full_path) }}</td>
+    <td class="r">{{ r.spend | money0 }}</td>
+    <td class="r">{{ r.cpl | money }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</details>
+{% endif %}

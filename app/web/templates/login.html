@@ -1,0 +1,78 @@
+{# Deliberately NOT extending base.html. The shell's rail is a map of pages a
+   signed-out visitor cannot open, and a footer under a login form is furniture -
+   this page has exactly one job. Standalone, so it carries its own (small) copy of
+   the palette tokens. #}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in &middot; AdPilot</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f5f6f7; --surface:#ffffff; --border:#dfe2e6; --text:#0d0f12;
+  --muted:#565c64; --faint:#666d75; --control-border:#7c838c;
+  --accent:#14171c; --accent-soft:#e8eaee; --accent-line:#b3bac3; --focus:#14171c;
+  --bad:#a32218; --bad-bg:#fbe9e7;
+  --shadow:0 1px 2px rgba(13,15,18,.05),0 8px 24px -14px rgba(13,15,18,.16);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181d; --surface:#1c2026; --border:#3c434d; --text:#e9ecf0;
+    --muted:#9aa2ac; --faint:#8d959f; --control-border:#6b737d;
+    --accent:#e9ecf0; --accent-soft:#2a3039; --accent-line:#3b434d; --focus:#e9ecf0;
+    --bad:#f28b82; --bad-bg:#2c1a18;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14181d; --surface:#1c2026; --border:#3c434d; --text:#e9ecf0;
+  --muted:#9aa2ac; --faint:#8d959f; --control-border:#6b737d;
+  --accent:#e9ecf0; --accent-soft:#2a3039; --accent-line:#3b434d; --focus:#e9ecf0;
+  --bad:#f28b82; --bad-bg:#2c1a18;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;
+  justify-content:center;padding:24px;background:var(--bg);color:var(--text);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.login{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;box-shadow:var(--shadow);padding:28px 26px 26px}
+.login h1{font-size:1.4rem;margin:0 0 4px;letter-spacing:-.02em;display:flex;
+  align-items:center;gap:9px}
+.login .mark{flex:none;color:var(--text)}
+.login p.lead{margin:0 0 22px;color:var(--muted);font-size:13.5px}
+.login form{display:flex;flex-direction:column;gap:11px}
+.login label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--faint);font-weight:650;margin-bottom:-6px}
+.login input{padding:10px 12px;border-radius:10px;border:1px solid var(--control-border);
+  background:var(--surface);color:var(--text);font-size:16px;font-family:inherit}
+.login button{margin-top:6px;padding:11px 14px;border-radius:10px;border:1px solid var(--accent-line);
+  background:var(--accent-soft);color:var(--accent);font-weight:650;font-size:15px;
+  cursor:pointer;font-family:inherit}
+.login button:hover{filter:brightness(.96)}
+.login .err{background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad);
+  border-radius:10px;padding:9px 12px;font-size:12.5px;margin:0 0 14px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="login">
+  <h1>{% include "_mark.html" %} AdPilot</h1>
+  <p class="lead">Sign in to see your accounts.</p>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('login_post') }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="u">Username</label>
+    <input id="u" name="username" autocomplete="username" autocapitalize="none"
+           autofocus required>
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+  </form>
+</main>
+</body>
+</html>

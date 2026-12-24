@@ -1,0 +1,53 @@
+{% set t = trends %}
+<form class="filters trendform" method="get" aria-label="Trend settings" id="trendform">
+  <input type="search" name="client" list="trclients" value="{{ t.client }}" required
+         aria-label="Client" placeholder="Client: type to search">
+  <datalist id="trclients">{% for v in t.clients %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+  <input type="date" name="from" value="{{ t.since }}" aria-label="From">
+  <input type="date" name="to" value="{{ t.until }}" aria-label="To">
+  <select name="grain" aria-label="Daily or weekly">
+    {% for k, lbl in t.grains.items() %}<option value="{{ k }}" {{ 'selected' if k == t.grain }}>{{ lbl }}</option>{% endfor %}
+  </select>
+  <button type="submit">Apply</button>
+  {% if t.client and t.ads %}
+  {# Collapsed by default. The tick list belongs to THIS client (adsel_client): a new
+     client starts with every ad ticked. On submit the script sends whichever is shorter
+     - the ticked ids or the unticked ones - and nothing when all are ticked, so a big
+     account never overruns the request line. #}
+  <details class="adpick">
+    <summary>Filter by ads <span class="faint">({{ t.selected | length }} of {{ t.ads | length }})</span></summary>
+    <input type="hidden" name="adsel_client" value="{{ t.client }}">
+    <div class="tools">
+      <button type="button" class="lnk" data-pick="all">Select all</button>
+      <button type="button" class="lnk" data-pick="none">Deselect all</button>
+    </div>
+    <div class="adlist">
+    {% for a in t.ads %}
+      <label><input type="checkbox" name="ad" value="{{ a.id }}" {{ 'checked' if a.id in t.selected }}> {{ a.name }}</label>
+    {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</form>
+
+{% if t.client and t.points %}
+<div class="trend">
+  <div class="trendhead">
+    <div class="tt">{{ t.client }} <span class="faint">&middot; {{ t.grains[t.grain] | lower }}, {{ t.since }} to {{ t.until }} &middot; each point is the 7-day trailing figure that day</span></div>
+    <div class="toggles" role="group" aria-label="Lines shown">
+      {% for key, lbl, unit, axis, on in t.metrics %}
+      <label class="tg tg-{{ key }}"><input type="checkbox" data-metric="{{ key }}" data-unit="{{ unit }}" data-axis="{{ axis }}" data-label="{{ lbl }}"{{ ' checked' if on }}> {{ lbl }} <span class="faint">({{ unit }}{% if axis == 'own' %}, own scale{% endif %})</span></label>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="chartwrap"><svg id="trendchart" role="img" aria-label="Trend for {{ t.client }}"></svg>
+    <div id="trendtip" class="trendtip" hidden></div></div>
+  <div class="trendnote" role="note"><span class="tn-ico" aria-hidden="true">&#9432;</span><div><b>Every point is a 7-day trailing average</b>, ending on that day - not that day's own figure. A change made on a day therefore shows up gradually over the following week.</div></div>
+  <div class="legend faint">A circle marks a {{ 'week' if t.grain == 'weekly' else 'day' }} with logged changes; hover or click it for the summary, and the eye for the ads behind each count.</div>
+</div>
+<script id="trend-data" type="application/json">{{ {"points": t.points, "marks": t.marks, "grain": t.grain} | tojson }}</script>
+{% elif t.client and not note %}
+<p class="note">No ads ticked, so there is nothing to chart.</p>
+{% elif not t.client %}
+<p class="note">Pick a client to see how its CPM, click-through, opt-in and cost per lead have moved, with every logged change marked on the line.</p>
+{% endif %}

@@ -1,0 +1,109 @@
+
+{% import "_adcells.html" as cells with context %}
+
+{% macro adsort(label, key, cls="") %}
+  {%- set active = (ad_sort == key) %}
+  {%- set nxt = (('asc' if ad_dir == 'desc' else 'desc') if active else ad_sorts[key][1]) %}
+  <span class="{{ cls }}" role="columnheader">
+    <a class="asort{{ ' on' if active }}"
+       href="{{ qs(adsort=(none if key == 'urgency' else key), addir=(none if nxt == 'desc' else nxt), page=None) }}"
+       title="{% if colhelp(label) %}{{ colhelp(label) }} {% endif %}Sort the ads inside each campaign by {{ label | lower }}">{{ label
+      }}{% if active %}<span class="ar" aria-hidden="true">{{ ('&#9660;' if ad_dir == 'desc' else '&#9650;') | safe }}</span>{% endif %}</a>
+  </span>
+{% endmacro %}
+
+<div class="cx cxcamp frz{{ ' nocr' if platform_key != 'meta' else '' }}" role="table" aria-label="Campaigns and their ads">
+  <div class="cxhead" role="row">
+    <span role="columnheader">Campaign <span class="sub">/ ad</span></span>
+    {{ adsort('Decision', 'urgency') }}
+    <span role="columnheader" class="stah" title="Pending, Done or Rejected, and whether the platform confirms it">Status</span>
+    <span role="columnheader" class="tiph">Suggestions</span>
+    <span role="columnheader" class="wrnh">Warnings</span>
+    {% if platform_key == 'meta' %}<span role="columnheader" class="crh" title="Creative description">Creative</span>{% endif %}
+    <span role="columnheader">Client</span>
+    {{ adsort('Spend', 'spend', 'r') }}
+    {{ adsort('CPL', 'cpl', 'r') }}
+    {{ adsort('CPM', 'cpm', 'r') }}
+    <span class="cmp" role="columnheader" title="{{ colhelp('Account median', 'CPM') }}">Account median<span class="u">CPM</span></span>
+    {{ adsort('Click-thru', 'ctr', 'r') }}
+    <span class="cmp" role="columnheader" title="{{ colhelp('Account median', 'click-thru') }}">Account median<span class="u">click-thru</span></span>
+    {{ adsort('Opt-in', 'optin', 'r') }}
+    <span class="cmp" role="columnheader" title="{{ colhelp('Account median', 'opt-in') }}">Account median<span class="u">opt-in</span></span>
+    <span class="r" role="columnheader" title="{{ colhelp('Impressions') }}">Impressions</span>
+    <span class="r" role="columnheader" title="{{ colhelp('Age') }}">Age</span>
+    <span class="r" role="columnheader" title="{{ colhelp('Last edited') }}">Last edited</span>
+    {{ adsort('Freq', 'freq', 'r') }}
+    <span class="r" role="columnheader" title="{{ colhelp('All-clicks click-thru') }}">All-clicks<span class="u">click-thru</span></span>
+    <span class="r" role="columnheader" title="{{ colhelp('LP views') }}">LP views<span class="u">of clicks</span></span>
+  </div>
+
+  {% for g in groups %}
+  <details class="cxc">
+    <summary class="cxrow cxclient" role="row">
+      <span class="cxname" role="cell">
+        <span class="nm"><span class="chev" aria-hidden="true"></span><b>{{ g.name }}</b></span>
+        <span class="tags">
+          <span class="who">{{ g.count }} ad{{ '' if g.count == 1 else 's' }}</span>
+        </span>
+      </span>
+      <span role="cell" data-l="Decision">
+        {%- if g.needs_action %}<span class="vd v-cut">{{ g.needs_action }} to act on</span>
+        {%- else %}<span class="none">No ads to act on</span>{% endif %}</span>
+      <span role="cell" data-l=""></span>
+      <span role="cell" data-l=""></span><span role="cell" data-l=""></span>{% if platform_key == 'meta' %}<span role="cell" data-l=""></span>{% endif %}
+      <span class="tx" role="cell" data-l="Client">{{ g.client or "&mdash;" | safe }}</span>
+      <span class="r n" role="cell" data-l="Spend">{{ g.spend | money0 }}<i>total</i></span>
+      <span class="r n" role="cell" data-l="CPL">{{ g.cpl | money }}<i>blended</i></span>
+      <span class="r n" role="cell" data-l="CPM">{{ g.cpm | money }}<i>blended</i></span>
+      <span class="r n cmp" role="cell" data-l="Acct median CPM">{{ g.cpm_median | money }}</span>
+      <span class="r n" role="cell" data-l="Click-thru">{{ g.ctr | pct }}<i>blended</i></span>
+      <span class="r n cmp" role="cell" data-l="Acct median click-thru">{{ g.ctr_median | pct }}</span>
+      <span class="r n" role="cell" data-l="Opt-in">{{ g.opt_in | pct }}<i>blended</i></span>
+      <span class="r n cmp" role="cell" data-l="Acct median opt-in">{{ g.optin_median | pct }}</span>
+      <span class="r n" role="cell" data-l="Impressions">{{ g.impressions | num }}<i>total</i></span>
+      {# Age, last edited and frequency belong to an AD. A campaign has none of them. #}
+      <span class="r n" role="cell" data-l="Age"><span class="faint">&mdash;</span></span>
+      <span class="r n" role="cell" data-l="Last edited"><span class="faint">&mdash;</span></span>
+      <span class="r n" role="cell" data-l="Freq"><span class="faint">&mdash;</span></span>
+      <span class="r n" role="cell" data-l=""></span><span class="r n" role="cell" data-l=""></span>
+    </summary>
+
+    <div class="cxads">
+      {% for a in g.shown %}
+      <div class="cxrow cxad a-{{ a.action }}" role="row">
+        <span class="cxname" role="cell">
+          {{ cells.adname(a.ad_id, a.ad_name, a.account_id, a.platform, a.campaign_id, a.adset_id) }}
+          {%- if a.adset_name %}<span class="who">{{ a.adset_name }}</span>{% endif %}</span>
+        <span role="cell" data-l="Decision">
+          {{ cells.pill_hover(a) }}</span>
+        <span role="cell" data-l="Status">{{ cells.status(a, request.full_path) }}</span>
+        <span role="cell" data-l="Suggestions">{{ cells.ai_tip(a) }}</span>
+        <span role="cell" data-l="{{ 'Warnings' if a.sanity_bad else '' }}">{{ cells.warnings(a) }}</span>
+        {% if platform_key == 'meta' %}<span role="cell" data-l="Creative">{{ cells.creative(a) }}</span>{% endif %}
+        <span role="cell" data-l="Client"></span>
+        <span class="r n" role="cell" data-l="Spend">{{ a.spend | money0 }}</span>
+        <span class="r n" role="cell" data-l="CPL">{{ a.cpl | money }}</span>
+        <span class="r n" role="cell" data-l="CPM">{{ a.cpm | money }}</span>
+        <span class="r n cmp" role="cell" data-l="Acct median CPM">{{ a.acct_cpm | money }}</span>
+        <span class="r n" role="cell" data-l="Click-thru">{{ a.ctr | pct }}</span>
+        <span class="r n cmp" role="cell" data-l="Acct median click-thru">{{ a.acct_ctr | pct }}</span>
+        <span class="r n" role="cell" data-l="Opt-in">{{ a.opt_in | pct }}</span>
+        <span class="r n cmp" role="cell" data-l="Acct median opt-in">{{ a.acct_optin | pct }}</span>
+        <span class="r n" role="cell" data-l="Impressions">{{ a.impressions | num }}</span>
+        <span class="r n" role="cell" data-l="Age">{{ a.created_at | age | safe }}</span>
+        <span class="r n" role="cell" data-l="Last edited">{{ a.last_edited_at | shortdate | safe }}</span>
+        <span class="r n" role="cell" data-l="Freq">{{ '%.1f' | format(a.frequency) if a.frequency else '&mdash;' | safe }}</span>
+        <span class="r n" role="cell" data-l="All-clicks click-thru">{{ a.ctr_all | pct }}</span>
+        <span class="r n" role="cell" data-l="LP views">{{ a.lpv | pct }}</span>
+      </div>
+      {% else %}
+      <div class="cxrow cxad" role="row">
+        <span class="cxname faint" role="cell">No ads match the ad filters.</span>
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+  {% else %}
+  <p class="note">{{ note or 'No campaigns match those filters.' }}</p>
+  {% endfor %}
+</div>

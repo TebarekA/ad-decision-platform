@@ -1,0 +1,562 @@
+{% extends "base.html" %}
+{% import "_table.html" as t with context %}
+{% block title %}{{ 'Client triage' if stats.has.cpl else 'Client roster' }} &middot; AdPilot{% endblock %}
+{% block style %}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 18px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 13px;
+  display:flex;flex-direction:column}
+.stat .k{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:600}
+.stat .v{font-size:1.35rem;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin-top:auto;padding-top:2px}
+.stat .s{font-size:var(--t-sm);color:var(--muted)}
+.stat.lead{border-color:var(--accent-line)}
+.stat.lead .v{font-size:1.75rem}
+
+/* View tabs, sitting on the content rather than floating in the page header - the
+   active tab is a raised surface whose bottom edge merges into what it controls. */
+
+/* filter bar controls are styled once, in base.html. */
+/* On a phone the card layout hides the header row, so click-to-sort is unreachable.
+   These two are the same controls in a form the cards can use. */
+.mobile-sort{display:none}
+@media(max-width:720px){ .mobile-sort{display:block} }
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px;font-size:var(--t-sm)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 6px 3px 10px;border-radius:999px;
+  background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-line);font-weight:600}
+.chip a{text-decoration:none;color:inherit;opacity:.75;font-weight:700;padding:0 3px;border-radius:50%}
+.chip a:hover{opacity:1;background:var(--surface)}
+.chips .clear{color:var(--muted);text-decoration:underline}
+
+.tablewrap{border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surface);box-shadow:var(--shadow);
+  /* NO vertical scroll box. Capping the table's height made the list a scroller
+     inside a scroller: you scrolled the rows to their end and then found the page
+     had its own run of empty space underneath, worst on the fullest bucket. The
+     table now flows with the page, the page ends at the footer, and the totals row
+     stays pinned to the bottom of the viewport by position:sticky for exactly as
+     long as the table is on screen. Horizontal scroll stays - the table is wide. */
+  overflow-x:auto;overflow-y:visible}
+
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:var(--t-md)}
+th,td{text-align:left;padding:9px 14px;line-height:1.35;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:600;
+   background:var(--surface-2);
+   border-bottom:none;box-shadow:inset 0 -1px 0 var(--border);padding:0}
+th a.sort{display:flex;align-items:center;gap:5px;padding:9px 14px;color:inherit;
+  text-decoration:none;font:inherit;white-space:nowrap}
+th.r a.sort{justify-content:flex-end}
+th a.sort:hover{color:var(--text);background:var(--hover)}
+th a.sort.on{color:var(--text)}
+th a.sort .ar{font-size:8px;line-height:1;opacity:.9}
+/* the arrow only ever occupies space on the active column, so headers do not shift
+   width when the sort changes */
+th a.sort:not(.on) .ar{display:none}
+tbody tr:last-child td{border-bottom:none}
+/* One weight for every separator. The heavier line on every fifth row was meant as
+   a counting aid and read as a section break that meant nothing. */
+tbody td{border-bottom:1px solid color-mix(in srgb,var(--border) 55%,transparent)}
+tbody tr:hover td{background:var(--hover)}
+td.r,th.r{text-align:right}
+.client{font-weight:600;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.col-manager,.col-region,.col-csm{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+tbody td:first-child{box-shadow:inset 3px 0 0 transparent}
+tbody tr.r-bad  td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+tbody tr.r-warn td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+tbody tr.r-good td:first-child{box-shadow:inset 3px 0 0 var(--good)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.6}
+.p-bad{background:var(--bad-bg);color:var(--bad)}
+.p-warn{background:var(--warn-bg);color:var(--warn)}
+.p-good,.p-none{background:transparent;color:var(--faint);font-weight:500;padding-left:0}
+.b-high{background:var(--bad-bg);color:var(--bad)}
+.b-med{background:var(--warn-bg);color:var(--warn)}
+.b-low,.b-none{background:transparent;color:var(--faint);font-weight:500;padding-left:0}
+/* Board values that are workflow states rather than urgency - "Ad Launched -
+   Waiting for Results" and the like. Neutral, but styled, so they read as a pill. */
+.b-other{background:var(--surface-2);color:var(--muted)}
+.svc{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;
+  background:var(--surface-2);color:var(--muted)}
+.spread{display:flex;align-items:center;gap:7px;min-width:150px}
+.bar{position:relative;height:6px;border-radius:3px;flex:1;min-width:64px;box-shadow:inset 0 0 0 1px var(--border)}
+.bar i{position:absolute;top:0;bottom:0;left:0;right:0;border-radius:3px;background:var(--surface-2)}
+.bar b{position:absolute;top:-4px;width:3px;height:14px;background:var(--accent);border-radius:1px}
+
+/* grouped view */
+.group-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 0 8px}
+.group-head h3{margin:0;font-size:var(--t-lg);font-weight:600;letter-spacing:-.01em}
+.group-head .meta{font-size:var(--t-sm);color:var(--muted);font-variant-numeric:tabular-nums}
+.group-head .more{margin-left:auto;font-size:var(--t-sm)}
+.pager{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}
+.pager .count{font-size:var(--t-sm);color:var(--muted);font-variant-numeric:tabular-nums}
+.pages{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.pages a,.pages span{min-width:34px;height:34px;padding:0 9px;border-radius:9px;display:inline-flex;
+  align-items:center;justify-content:center;font-size:var(--t-md);font-weight:500;
+  text-decoration:none;color:var(--muted);border:1px solid transparent;font-variant-numeric:tabular-nums}
+.pages a:hover{background:var(--surface-2);color:var(--text)}
+.pages a.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);font-weight:600}
+.pages .gap,.pages .off{color:var(--faint);min-width:20px;padding:0}
+.note{font-size:var(--t-sm);color:var(--faint);margin-top:10px}
+@media(min-width:721px) and (max-width:1023px){
+  .col-region{display:none} .col-csm{display:none} .bar{display:none} .spread{min-width:0}
+}
+@media(max-width:720px){
+  .tablewrap{max-height:none;min-height:0;overflow:visible;border:none;background:none;
+    box-shadow:none;border-radius:0}
+  table{min-width:0;width:100%;display:block}
+  /* display:none, not clip - a visually-hidden header keeps its sort links in the
+     tab order. The grouped view had 144 of them. .mobile-sort is the way to sort here. */
+  thead{display:none}
+  tbody,td{display:block;width:auto}
+  /* flex, so the order:-1 on .col-priority actually hoists the pill to the top of
+     the card as intended rather than silently doing nothing. */
+  tr{display:flex;flex-direction:column}
+  tr{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    box-shadow:var(--shadow);padding:12px 14px;margin-bottom:10px}
+  tbody tr:hover td{background:transparent}
+  td{border-bottom:none;padding:2px 0;display:flex;justify-content:space-between;
+    gap:12px;align-items:baseline;white-space:normal}
+  tbody td:first-child,tbody tr.r-bad td:first-child,tbody tr.r-warn td:first-child,
+  tbody tr.r-good td:first-child{box-shadow:none}
+  tr.r-bad{border-left:3px solid var(--bad)}
+  tr.r-warn{border-left:3px solid var(--warn)}
+  tr.r-good{border-left:3px solid var(--good)}
+  td.r{text-align:left}
+  td::before{content:attr(data-l);color:var(--faint);font-size:var(--t-xs);text-transform:uppercase;
+    letter-spacing:.05em;font-weight:600;flex:none}
+  td.client{font-size:16px;padding-bottom:6px;max-width:none}
+  td.client::before,td.col-priority::before{display:none}
+  .col-priority{order:-1;justify-content:flex-start;padding-bottom:6px}
+  .col-region,.col-spread,.col-csm{display:none}
+  .spread{min-width:0}
+  .filters select,.filters input[type=search]{flex:1 1 100%;max-width:none;font-size:16px}
+  /* The table is a stack of cards here, so a sticky footer CELL would pin a fragment
+     of a card to the viewport. It becomes the last card in the stack instead. */
+  tfoot.totals td{position:static;background:transparent;border-top:none;padding:2px 0}
+  tfoot.totals tr{background:var(--surface-2);border:1px solid var(--border);
+    border-radius:12px;padding:12px 14px}
+  tfoot.totals td[data-l=""]{display:none}
+  tfoot.totals td .u{display:inline;text-transform:none;letter-spacing:0;margin-left:5px}
+  tfoot.totals td.lbl .u{display:block;margin-left:0}
+}
+@media(max-width:640px){
+  .pages{margin-left:0;width:100%;gap:8px}
+  .pager .count{width:100%}
+  .pages a,.pages span{min-width:44px;height:44px}
+}
+@media(max-width:480px){ .col-manager{display:none} }
+
+td.dual{line-height:1.25}
+.lv{display:block}
+.bv{display:block;font-size:11.5px;color:var(--faint);font-weight:400}
+.bv::before{content:"board ";letter-spacing:.03em}
+.bv-only{color:var(--muted)}
+.bv-only::after{content:" (board)";font-size:11px;color:var(--faint)}
+.tag{display:inline-block;padding:0 6px;border-radius:999px;font-size:10.5px;font-weight:600;
+  line-height:1.7;vertical-align:middle;background:var(--surface-2);color:var(--faint);
+  text-transform:uppercase;letter-spacing:.04em}
+.tag.stale{background:var(--warn-bg);color:var(--warn)}
+.tag.off{background:var(--surface-2);color:var(--faint)}
+.tag.board{margin-left:5px}
+a.act{display:inline-block;min-width:22px;padding:0 7px;border-radius:999px;font-weight:700;
+  text-decoration:none;background:var(--accent-soft);color:var(--accent);
+  border:1px solid var(--accent-line)}
+a.act:hover{background:var(--surface-2)}
+.has-live table{min-width:1120px}
+
+/* Live coverage banner */
+.livebar{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:var(--t-sm);
+  color:var(--muted);margin:0 0 14px;padding:9px 13px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--border)}
+.livebar b{color:var(--text)}
+.livebar .dot{width:7px;height:7px;border-radius:50%;background:var(--good);flex:none;
+  align-self:center}
+.livebar.warn{border-color:var(--warn)}
+.livebar.warn .dot{background:var(--warn)}
+.livebar .sep{color:var(--faint)}
+
+/* the metric ladder, one line instead of four cards */
+.ladder{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;
+  padding:10px 14px;border-radius:10px;background:var(--surface);
+  border:1px solid var(--border);font-size:var(--t-sm)}
+.ladder .lab{color:var(--faint);text-transform:uppercase;letter-spacing:.06em;
+  font-size:var(--t-xs);font-weight:650}
+.ladder span{display:flex;align-items:baseline;gap:6px}
+.ladder i{font-style:normal;color:var(--muted)}
+.ladder b{font-size:var(--t-base);font-weight:700;font-variant-numeric:tabular-nums;
+  letter-spacing:-.01em}
+.ladder .arw{color:var(--faint)}
+.ladder .cmp{margin-left:auto;color:var(--faint)}
+@media(max-width:720px){ .ladder .arw{display:none} .ladder{gap:10px 16px} }
+
+/* group roll-up numbers */
+.group-head .roll{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--t-sm);
+  color:var(--muted);font-variant-numeric:tabular-nums}
+.group-head .roll b{color:var(--text);font-weight:600}
+@media(min-width:721px) and (max-width:1279px){ .col-cpm{display:none} }
+@media(max-width:720px){ .col-cpm,.col-ctr,.col-optin{display:flex} }
+
+/* client name links through to the ad-by-ad review */
+td.client a.drill{color:var(--text);text-decoration:none;border-bottom:1px solid transparent}
+td.client a.drill:hover{border-bottom-color:var(--accent-line)}
+td.client a.drill:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+{% endblock %}
+{% block h1 %}{% if active_platform %}{{ platform_label(active_platform) }}{% else %}{{ 'Which clients need attention today?' if stats.has.cpl else 'The client roster we can see today' }}{% endif %}{% endblock %}
+{% block sub %}{% endblock %}
+
+{% block body %}
+
+{% if source == 'sample' %}
+<div class="banner caution"><span class="ico">&#9679;</span>
+  <div><b>Illustrative figures.</b> The layout, ranking and roll-ups are real; these
+  clients and numbers are invented placeholders. <a href="/">Back to the live board</a>.</div></div>
+{% elif source == 'ghl' %}
+<div class="banner"><span class="ico">&#9679;</span>
+  <div><b>Live client roster from Go High Level.</b> {{ stats.active }} sub-accounts
+  reading as active, {{ retired }} retired by name. Read {{ fetched_at }}, read-only.
+  Performance columns arrive with Monday and the ad platforms &mdash;
+  <a href="/setup">what is outstanding</a>.</div></div>
+{% endif %}
+
+{% if stats.live and stats.live.configured and not stats.live.on and stats.shown %}
+{# The view holds rows but none of them could ever carry live data. Saying "0 of 0"
+   here would read as a broken sweep; the real answer is that this platform has no
+   API connected, and the fix is a credential, not a retry. Stays visible. #}
+<div class="livebar warn">
+  <span class="dot"></span>
+  <div><b>No live platform data for {{ platform_label(active_platform) }}.</b>
+  {% if platform_label(active_platform) in (stats.live.blocked_platforms or []) %}
+    We have no {{ platform_label(active_platform) }} Ads API credential yet, so these
+    {{ stats.shown }} rows show the Monday board figures only &mdash; hand-typed, and
+    on the board's own cadence.
+  {% else %}
+    These {{ stats.shown }} rows show the Monday board figures only.
+  {% endif %}
+  {%- set connected = stats.live.connected_platforms or [('Facebook', 'Meta')] %}
+  {% if connected|length == 1 %}{{ connected[0][1] }} is the only platform connected today
+  {%- else %}{{ connected|map(attribute=1)|join(' and ') }} are the platforms connected today{% endif %} &mdash;
+  {% for label, shown_as in connected %}<a href="{{ qs(platform=label, page=None) }}">see {{ shown_as }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}.</div></div>
+{% elif stats.live and stats.live.on and (stats.live.covered == 0 or stats.live.stale) %}
+{# Only the BROKEN live states stay at the top. Zero coverage means every live column
+   is about to read as a dash, and stale means the numbers are older than they look -
+   both are findings, not background, so neither gets collapsed. #}
+<div class="livebar warn">
+  <span class="dot"></span>
+  <div><b>Live from {{ live_name }} &middot; last {{ stats.live.window }} days.</b>
+  {%- if stats.live.covered == 0 %} <b>No live figures stored yet</b> &mdash; every
+  live column will read as a dash until the first sweep completes.
+  {%- else %} <b style="color:var(--warn)">{{ stats.live.stale }} client{{ '' if stats.live.stale == 1 else 's' }} stale</b> &mdash;
+  those figures are older than one sweep cycle.{% endif %}
+  <a href="#sweep">Sweep details</a>.</div></div>
+{% endif %}
+
+{% include "_controls.html" %}
+
+
+{# Counted by VALUE, not key presence: submitting the form with everything blank puts
+   q=&am=&... in the URL, and counting keys made an untouched form read as nine
+   filters - and made Clear filters "do nothing" because there was nothing to clear. #}
+{% set nfilters = (request.args.get('q'), request.args.get('am'), request.args.get('csm'),
+                   request.args.get('region'), request.args.get('priority'),
+                   request.args.get('flag'), request.args.get('adq'),
+                   request.args.get('action'), request.args.get('owner'),
+                   request.args.get('min_spend')) | select | list | length
+            + (1 if request.args.get('bucket') and request.args.get('bucket') != 'all' else 0)
+            + (1 if request.args.get('platform') and not active_platform else 0) %}
+<div class="fbar">
+<details class="filterbox">
+  <summary>Filters{% if nfilters %} <span class="fn">{{ nfilters }}</span>{% endif %}</summary>
+</details>
+<a class="csvbtn" href="{{ url_for('export_clients') }}{{ qs(page=None) }}" download>Download CSV</a>
+{# Always in the DOM: hidden until a filter is applied, or unhidden by the
+   input listener the moment a filter control is touched before Apply. #}
+<a class="clearall" {{ '' if nfilters else 'hidden' }} href="{{ qs(q=None, am=None, csm=None, region=None, priority=None, flag=None, adq=None, action=None, owner=None, bucket=None, min_spend=None, page=None) }}">Clear filters</a>
+{# The panel is a SIBLING of the details (shown by [open] ~), so opening it
+   pushes the page down without widening the button row. #}
+<form class="filters" method="get" role="search" aria-label="Filter clients">
+  <input type="hidden" name="view" value="{{ view_key }}">
+  {% if preview %}<input type="hidden" name="preview" value="1">{% endif %}
+  {% if active_platform %}<input type="hidden" name="platform" value="{{ active_platform }}">{% endif %}
+  {% if window and window != default_window %}<input type="hidden" name="window" value="{{ window }}">{% endif %}
+
+  {# A datalist, not a plain search box: every client is listed and scrollable, and
+     typing still narrows it. Native, so it costs no JavaScript. #}
+  <input type="search" name="q" list="clientlist" value="{{ request.args.get('q','') }}"
+         aria-label="Search client name" placeholder="Search client name">
+  <datalist id="clientlist">
+    {% for name in clients %}<option value="{{ name }}"></option>{% endfor %}
+  </datalist>
+  {# The Service dropdown disappears on a platform tab - the tab already IS that
+     filter, and offering it twice invites setting them to different things. #}
+  {% for key, label in [('am','Ads manager'),('csm','Client success'),('platform','Service'),('region','Region'),('priority','Priority')] %}
+    {% if facets[key] and not (key == 'platform' and active_platform)
+          and not (key == 'am' and not is_admin) %}
+    {% if key in ('am', 'csm', 'region') %}
+    {# Name lists are text fields with a datalist, not <select>s: in a select, typing
+       only jumps the highlight - you cannot SEE what you typed. Here the text stays
+       in the bar and the list narrows under it. #}
+    <input type="search" name="{{ key }}" list="dl-{{ key }}" value="{{ request.args.get(key,'') }}"
+           aria-label="{{ label }}" placeholder="{{ label }}: any">
+    <datalist id="dl-{{ key }}">{% for v in facets[key] %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+    {% else %}
+    <select name="{{ key }}" aria-label="{{ label }}">
+      <option value="">{{ label }}: any</option>
+      {% for v in facets[key] %}
+        <option value="{{ v }}" {{ 'selected' if request.args.get(key) == v }}>{{ v }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    {% endif %}
+  {% endfor %}
+  {% if stats.has.cpl %}
+  <select name="flag" aria-label="Status">
+    <option value="">Status: any</option>
+    {% for val, lbl in [('bad','Needs work'),('warn','Watch'),('good','Healthy'),('none','No data')] %}
+      <option value="{{ val }}" {{ 'selected' if request.args.get('flag') == val }}>{{ lbl }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+  <select name="sort" class="mobile-sort" aria-label="Sort by">
+    {% for key, label in [('cpl','CPL'),('client','Client'),('spend','Spend'),
+                          ('manager','Ads manager'),('csm','Client success'),
+                          ('region','Region'),('platform','Service'),('priority','Priority')] %}
+      {% if not is_manager or key != 'manager' %}
+      <option value="{{ key }}" {{ 'selected' if sort_key == key }}>Sort: {{ label }}</option>
+      {% endif %}
+    {% endfor %}
+  </select>
+  <select name="dir" class="mobile-sort" aria-label="Sort direction">
+    <option value="desc" {{ 'selected' if sort_dir == 'desc' }}>High to low</option>
+    <option value="asc" {{ 'selected' if sort_dir == 'asc' }}>Low to high</option>
+  </select>
+  {% if client_ads %}
+  {# Two orders and two subjects on one page, so each control says which it acts on.
+     These narrow the ADS inside every client; the client rows themselves stay put,
+     and each client keeps reporting its own whole-book totals. #}
+  <select name="sort" aria-label="Sort clients by">
+    {% for key, label in [('live_cpl', live_name ~ ' CPL'),('live_spend','Spend'),
+                          ('action','Ads to act on'),('client','Client name'),
+                          ('manager','Ads manager')] %}
+      {% if not is_manager or key != 'manager' %}
+      <option value="{{ key }}" {{ 'selected' if sort_key == key }}>Sort clients: {{ label }}</option>
+      {% endif %}
+    {% endfor %}
+  </select>
+  <select name="dir" aria-label="Client sort direction">
+    <option value="desc" {{ 'selected' if sort_dir == 'desc' }}>Worst first</option>
+    <option value="asc" {{ 'selected' if sort_dir == 'asc' }}>Best first</option>
+  </select>
+  <input type="search" name="adq" value="{{ request.args.get('adq','') }}"
+         aria-label="Search ads inside clients" placeholder="Search ads">
+  <select name="tip" aria-label="Suggestion">
+    <option value="">Suggestion: any</option>
+    <option value="any" {{ 'selected' if request.args.get('tip') == 'any' }}>Has a suggestion</option>
+    <option value="none" {{ 'selected' if request.args.get('tip') == 'none' }}>No suggestion</option>
+    <option value="try_concept" {{ 'selected' if request.args.get('tip') == 'try_concept' }}>Take winning offer from similar client</option>
+    <option value="creative_approach" {{ 'selected' if request.args.get('tip') == 'creative_approach' }}>Take winning creative approach</option>
+    <option value="transfer_element" {{ 'selected' if request.args.get('tip') == 'transfer_element' }}>Take winning idea from different client</option>
+    <option value="copy_variant" {{ 'selected' if request.args.get('tip') == 'copy_variant' }}>Take ideas from same creative elsewhere</option>
+  </select>
+  <select name="bucket" aria-label="Ads needing">
+    {% for key, lbl, _acts in ad_buckets %}
+      <option value="{{ key }}" {{ 'selected' if (request.args.get('bucket') or 'all') == key }}>Ads: {{ lbl }}</option>
+    {% endfor %}
+  </select>
+  {% if ad_facets and ad_facets.action | length > 1 %}
+  <select name="action" aria-label="Ad verdict">
+    <option value="">Verdict: any</option>
+    {% for v in ad_facets.action %}<option value="{{ v }}" {{ 'selected' if request.args.get('action') == v }}>{{ v | verdict }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {% if ad_facets and ad_facets.owner %}
+  <select name="owner" aria-label="Whose job">
+    <option value="">Whose job: any</option>
+    {% for v in ad_facets.owner %}<option value="{{ v }}" {{ 'selected' if request.args.get('owner') == v }}>{{ v }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <input type="number" name="min_spend" min="0" step="50" placeholder="Min ad spend"
+         value="{{ request.args.get('min_spend','') }}" aria-label="Minimum ad spend">
+  {% endif %}
+  <button type="submit">Apply</button>
+</form>
+</div>
+
+{# Three cards. The fourth used to be "Rows shown", which the table's own footer now
+   carries, and the CPM -> click-through -> opt-in -> cost-per-lead ladder that ran as
+   a separate line is folded into the third: it is one idea - what the typical client
+   looks like - and it was reading as a second row of statistics. #}
+<div class="cards">
+  <div class="crd lead{{ ' alert' if stats.attention }}"><div class="k">Needs attention</div>
+    {% if stats.has.cpl or (stats.live and stats.live.covered) %}
+      {# The rule, directly under the label it justifies - not appended to the row
+         count, which it says nothing about. The threshold is on COST PER LEAD. #}
+      <div class="s">CPL at or above 1.5&times; the {{ 'live' if stats.live and stats.live.book_cpl else 'board' }} median</div>
+      <div class="v">{{ stats.attention }}</div>
+      <div class="s">{{ stats.shown }} client{{ '' if stats.shown == 1 else 's' }} shown</div>
+    {% else %}
+      <div class="v faint">&mdash;</div>
+      {# The row count stays on the card in BOTH branches. Dropping it when there is
+         no CPL made "how much am I looking at" unanswerable on exactly the boards
+         where the table is hardest to read. #}
+      <div class="s">{{ stats.shown }} client{{ '' if stats.shown == 1 else 's' }} shown &middot; no performance data on any account</div>
+    {% endif %}</div>
+
+  {% if stats.live and stats.live.on %}
+  <div class="crd"><div class="k">Spend, last {{ stats.live.window }} days</div>
+    <div class="v">{{ stats.live.spend | money0 }}</div>
+    <div class="s">live from {{ live_name }}{% if stats.live.board_spend_here %} &middot; board says
+      {{ stats.live.board_spend_here | money0 }}{% endif %}</div></div>
+
+  {# "Typical client" is the MEDIAN across clients, so every client counts once
+     regardless of size - not what the money bought. On this book the two differ a
+     lot, so the label has to say which one it is. #}
+  <div class="crd"><div class="k">Typical client &middot; {{ stats.live.window }}d</div>
+    <div class="v">CPL {{ stats.live.book_cpl | money }}</div>
+    <div class="mg">
+      <span>CPM = {{ stats.live.book_cpm | money }}</span>
+      <span>Click-thru = {{ stats.live.book_ctr | pct }}</span>
+      <span>Opt-in = {{ stats.live.book_optin | pct }}</span>
+      <span>Clients = {{ stats.live.book_covered }}</span>
+    </div></div>
+  {% else %}
+  <div class="crd"><div class="k">Book median cost / lead</div>
+    <div class="v">{{ stats.median_cpl | money }}</div>
+    <div class="s">{{ 'across every active row' if stats.median_cpl else 'awaiting the ad platforms' }}</div></div>
+  <div class="crd"><div class="k">Monthly spend</div>
+    <div class="v">{{ stats.spend | money0 }}</div>
+    <div class="s">{{ 'across the rows shown' if stats.spend else 'awaiting the ad platforms' }}</div></div>
+  {% endif %}
+</div>
+
+
+{% set applied = [] %}
+{% for key, label in [('q','Search'),('am','Ads manager'),('csm','Client success'),('platform','Service'),('region','Region'),('priority','Priority'),('flag','Status')] %}
+  {# Service is the tab you are on, not a filter you chose - its remove link used to
+     drop you onto Consolidated, which reads as the page throwing you out. #}
+  {% if request.args.get(key) and not (key == 'platform' and active_platform) %}{% set _ = applied.append((key, label, request.args.get(key))) %}{% endif %}
+{% endfor %}
+{% if applied %}
+<div class="chips">
+  {% for key, label, val in applied %}
+    <span class="chip">{{ label }}: {{ val }}
+      <a href="{{ qs(**{key: None, 'page': None}) }}" aria-label="Remove {{ label }} filter">&times;</a></span>
+  {% endfor %}
+  <a class="clear" href="{{ qs(q=None, am=None, csm=None, region=None, platform=None, priority=None, flag=None, adq=None, action=None, owner=None, bucket=None, min_spend=None, page=None) }}">Clear all</a>
+</div>
+{% endif %}
+
+{% if groups is not none %}
+  {# grouped view #}
+  <div class="grouped">
+  {% for g in groups %}
+    <div class="group-head">
+      <h3 id="g-{{ loop.index }}">{{ g.name }}</h3>
+      {% if stats.live and stats.live.on and g.with_live %}
+        <span class="roll">
+          <span>median CPL <b>{{ g.live_median | money }}</b></span>
+          <span>CPM <b>{{ g.live_cpm | money }}</b></span>
+          <span>click-thru <b>{{ g.live_ctr | pct }}</b></span>
+          <span>opt-in <b>{{ g.live_opt_in | pct }}</b></span>
+          <span>spend <b>{{ g.live_spend | money0 }}</b></span>
+          <span class="faint">{{ g.with_live }} of {{ g.count }} client{{ '' if g.count == 1 else 's' }} live</span>
+          {%- if g.live_needs_action %}<span style="color:var(--bad);font-weight:600">{{ g.live_needs_action }} ad{{ '' if g.live_needs_action == 1 else 's' }} to act on</span>{% endif %}
+        </span>
+      {% else %}
+      <span class="meta">{{ g.count }} row{{ '' if g.count == 1 else 's' }}
+        {%- if g.with_cpl > 2 %} &middot; median {{ g.median | money }}
+          <span class="faint">(of {{ g.with_cpl }})</span>
+        {%- elif g.with_cpl == 1 %} &middot; <span class="faint">one figure:</span> {{ g.median | money }}
+        {%- elif g.with_cpl == 2 %} &middot; <span class="faint">two figures, midpoint</span> {{ g.median | money }}
+        {%- else %} &middot; <span class="faint">no cost-per-lead data</span>{% endif %}
+        {%- if g.attention %} &middot; <span style="color:var(--bad);font-weight:600">{{ g.attention }} need work</span>{% endif %}</span>
+      {% endif %}
+      {% if g.count > group_preview %}
+        <span class="more faint">showing {{ group_preview }} of {{ g.count }} &mdash; raise Rows below</span>
+      {% endif %}
+    </div>
+    {{ t.client_table(g.rows[:group_preview], stats, source,
+        g.name ~ ' - ' ~ g.count ~ ' rows, worst cost per lead first.', 'g-' ~ loop.index) }}
+  {% else %}
+    <p class="note">Nothing matches those filters.</p>
+  {% endfor %}
+  {% if groups_held %}
+    <p class="note">
+      {{ groups_held }} more group{{ '' if groups_held == 1 else 's' }} not shown &mdash; the
+      ones with the worst median come first. Narrow with the filters above to reach the rest.
+    </p>
+  {% endif %}
+  </div>
+{% else %}
+  {# flat queue #}
+  <h2 id="queue-h" class="sr-only">Consolidated client list</h2>
+      {% if client_ads is defined and client_ads %}
+      {# The ads live under their client here, so the flat table is redundant. #}
+      {% include "_clients.html" %}
+    {% else %}
+      {{ t.client_table(rows, stats, source,
+      'Clients ranked worst cost per lead first.' if stats.has.cpl
+      else 'Client roster in alphabetical order.', 'queue-h') }}
+    {% endif %}
+
+  {% if pg.total %}
+  <nav class="pager" aria-label="Client list pages">
+    <span class="count">Showing {{ pg.first_index }}&ndash;{{ pg.last_index }} of {{ pg.total }}</span>
+    {# Rows per page. Links rather than a select, so it needs no script and each
+       size is a real address you can bookmark. #}
+    <span class="perpage">Rows
+      {% for n in page_sizes %}<a href="{{ qs(per=(none if n == 50 else n), page=None) }}"
+         class="{{ 'on' if n == per }}">{{ n }}</a>{% endfor %}</span>
+    <span class="pages">
+      {% if pg.has_prev %}<a href="{{ qs(page=pg.page - 1) }}" rel="prev" aria-label="Previous page">&larr;</a>
+      {% else %}<span class="off" aria-hidden="true">&larr;</span>{% endif %}
+      {% for p in pg.window %}
+        {% if p is none %}<span class="gap" aria-hidden="true">&hellip;</span>
+        {% else %}<a class="{{ 'on' if p == pg.page }}" href="{{ qs(page=p) }}"
+           {% if p == pg.page %}aria-current="page"{% endif %}>{{ p }}</a>{% endif %}
+      {% endfor %}
+      {% if pg.has_next %}<a href="{{ qs(page=pg.page + 1) }}" rel="next" aria-label="Next page">&rarr;</a>
+      {% else %}<span class="off" aria-hidden="true">&rarr;</span>{% endif %}
+    </span>
+  </nav>
+  {% endif %}
+{% endif %}
+
+{% if stats.has.spread %}
+<p class="note">
+  A client&rsquo;s average hides its spread &mdash; an account averaging $49 can hold ads at $20
+  and $100 at once. The bar shows the range across that client&rsquo;s live ads; the marker is
+  the median.
+</p>
+{% endif %}
+
+{# Everything the two banners used to say, one click down. Nothing was deleted: the
+   coverage breakdown is the record of what the board can and cannot see, and it is
+   the first thing to read when a column looks wrong. #}
+<details class="sweepbox" id="sweep">
+  <summary>Sweep details</summary>
+  <div class="sb">
+    {% if source == 'monday' %}
+    <div><b>Live from Monday.</b> {{ label }} <span class="sep">&middot;</span>
+      {{ stats.active }} active client-service rows <span class="sep">&middot;</span>
+      read {{ fetched_at }}. Read-only &mdash; nothing here writes back to your boards.</div>
+    {% endif %}
+    {% if stats.live and stats.live.on %}
+    <div><b>Live from {{ live_name }} &middot; last {{ stats.live.window }} days.</b>
+      {{ stats.live.covered }} of {{ stats.live.of }} {{ live_name }} rows shown carry live numbers
+      {%- if stats.live.other_service %} <span class="sep">&middot;</span> {{ stats.live.other_service }} row{{ '' if stats.live.other_service == 1 else 's' }} on other platforms{% endif %}
+      {%- if stats.live.needs_action %} <span class="sep">&middot;</span> <b>{{ stats.live.needs_action }}</b> ad{{ '' if stats.live.needs_action == 1 else 's' }} the engine would act on{% endif %}
+      {%- if stats.live.unmatched %} <span class="sep">&middot;</span> {{ stats.live.unmatched }} with no ad account we can reach{% endif %}
+      {%- if stats.live.no_ads %} <span class="sep">&middot;</span> {{ stats.live.no_ads }} with no active ads{% endif %}
+      {%- if stats.live.none %} <span class="sep">&middot;</span> {{ stats.live.none }} not swept{% endif %}
+      {%- if stats.live.stale %} <span class="sep">&middot;</span> <b style="color:var(--warn)">{{ stats.live.stale }} stale</b>{% endif %}
+      {%- if stats.live.last_run and stats.live.last_run.finished_at %}
+        <span class="sep">&middot;</span> swept {{ stats.live.last_run.finished_at[:16] | replace('T', ' ') }} UTC{% endif %}.</div>
+    {% endif %}
+    {% if stats.excluded %}
+    <div><b>Not in the queue:</b> {% for reason, n in stats.excluded %}{{ n }} {{ reason }}{{ ", " if not loop.last }}{% endfor %}.
+      A client whose service is switched off has nothing to triage here &mdash; but the
+      row is counted, not dropped quietly.</div>
+    {% endif %}
+    {% if unmapped_note %}<div>{{ unmapped_note }}</div>{% endif %}
+    <div class="faint">Performance figures are authoritative at the ad platform. This
+      view is a copy, and nothing on this page writes back to Monday or to the ad platforms.</div>
+  </div>
+</details>
+{% endblock %}

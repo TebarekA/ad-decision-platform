@@ -1,0 +1,257 @@
+{# Every action taken on an ad, and what the engine was saying at the time.
+
+   Deliberately plain: a table, one grouping control, one filter panel. The board has
+   cards because it ranks and summarises; this page does neither - it is a log, and a
+   log wants to be read down a column. #}
+{% extends "base.html" %}
+{% import "_adcells.html" as cells with context %}
+{% block title %}Change history &middot; AdPilot{% endblock %}
+{% block style %}
+.back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;
+  color:var(--muted);font-size:var(--t-sm);padding:7px 12px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface);margin:0 0 14px}
+.back:hover{background:var(--surface-2);color:var(--text)}
+.ch{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+  box-shadow:var(--shadow);overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:1000px;font-size:var(--t-md)}
+th,td{text-align:left;padding:9px 14px;line-height:1.35;white-space:nowrap;
+  border-bottom:1px solid color-mix(in srgb,var(--border) 55%,transparent)}
+th{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--faint);
+  font-weight:600;background:var(--surface-2)}
+th a{color:inherit;text-decoration:none}
+th a:hover{color:var(--text)}
+th a.on{color:var(--accent)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--hover)}
+.ct{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
+/* Stopping an ad is the action this page exists for, so it is the one that carries
+   the alarm colour. Everything else is either benign or informational. */
+.c-stopped{background:var(--bad-bg);color:var(--bad)}
+.c-relaunched,.c-created,.c-budget_increased{background:var(--good-bg);color:var(--good)}
+.c-budget_decreased{background:var(--warn-bg);color:var(--warn)}
+.c-renamed,.c-moved,.c-edited,.c-reassigned,.c-creative_changed,.c-destination_changed{background:var(--accent-soft);color:var(--accent)}
+.st-stopped{color:var(--bad);font-weight:600}
+.st-active{color:var(--good)}
+.gsec{margin:22px 0 8px;font-size:var(--t-md);font-weight:650;display:flex;
+  align-items:baseline;gap:9px}
+.gsec .n{font-size:var(--t-sm);color:var(--faint);font-weight:500}
+.mono{font-variant-numeric:tabular-nums}
+.who{display:block;font-size:11px;color:var(--faint);line-height:1.3}
+/* The id is read by comparing digits, so it gets tabular figures and a size
+   that keeps it from competing with the name it disambiguates. */
+.adid{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+.adid a.out{color:inherit;text-decoration:none;border-bottom:1px solid transparent}
+.adid a.out:hover{border-bottom-color:var(--accent-line);color:var(--text)}
+.ext{font-size:9px;color:var(--faint);margin-left:3px;vertical-align:top}
+{% include "_trend_style.html" %}
+@media(max-width:720px){
+  thead{display:none}
+  table,tbody,tr,td{display:block;width:auto}
+  table{min-width:0}
+  tr{border:1px solid var(--border);border-radius:12px;padding:11px 13px;margin-bottom:9px;
+    background:var(--surface)}
+  td{border-bottom:none;padding:2px 0;display:flex;justify-content:space-between;gap:12px;
+    white-space:normal}
+  td::before{content:attr(data-l);color:var(--faint);font-size:var(--t-xs);
+    text-transform:uppercase;letter-spacing:.05em;font-weight:600;flex:none}
+  .filters select,.filters input{flex:1 1 100%;max-width:none;font-size:16px}
+}
+{% endblock %}
+
+{% block h1 %}Change history{% endblock %}
+
+{% block body %}
+<a class="back" href="{{ url_for('index', platform='Facebook') }}">&larr; Return to dashboard</a>
+
+{# The view, like the board's: the log itself, or the trends drawn from the history. #}
+<div class="ctrls"><div class="ctrls-row">
+  <details class="viewby">
+    <summary class="vbtn"><span class="vl">View</span>
+      <span class="vv">{{ 'Trends' if view == 'trends' else 'All changes' }}</span>
+      <span class="cv" aria-hidden="true">&#9662;</span></summary>
+    <div class="vmenu" role="menu">
+      <a role="menuitem" href="{{ url_for('changes') }}" class="{{ 'on' if view == 'trends' }}">Trends</a>
+      <a role="menuitem" href="{{ url_for('changes', view='all') }}" class="{{ 'on' if view != 'trends' }}">All changes</a>
+    </div>
+  </details>
+</div></div>
+
+{% if note %}<div class="banner caution"><span class="ico">&#9679;</span><div>{{ note }}</div></div>{% endif %}
+
+{% if view == 'trends' %}
+{% include "_trends.html" %}
+{% else %}
+
+{# Counted by VALUE, not key presence - an Apply with everything blank must not read
+   as seven filters, and Clear filters only shows when there is something to clear. #}
+{% set nfilters = (request.args.get('q'), request.args.get('type'), request.args.get('status'),
+                   request.args.get('client'), request.args.get('campaign'),
+                   request.args.get('manager'),
+                   request.args.get('from'), request.args.get('to')) | select | list | length %}
+<div class="fbar">
+<details class="filterbox">
+  <summary>Filters{% if nfilters %} <span class="fn">{{ nfilters }}</span>{% endif %}</summary>
+</details>
+{# Always in the DOM: hidden until a filter is applied, or unhidden by the
+   input listener the moment a filter control is touched before Apply. #}
+<a class="clearall" {{ '' if nfilters else 'hidden' }} href="{{ qs(q=None, type=None, status=None, client=None, campaign=None, manager=None, page=None, **{'from': None, 'to': None}) }}">Clear filters</a>
+{# The panel is a SIBLING of the details (shown by [open] ~), so opening it
+   pushes the page down without widening the button row. #}
+<form class="filters" method="get" role="search" aria-label="Filter changes">
+  <input type="hidden" name="view" value="all">
+  {% if group_key %}<input type="hidden" name="group" value="{{ group_key }}">{% endif %}
+  <input type="search" name="q" value="{{ request.args.get('q','') }}"
+         aria-label="Search ad, client, campaign or ad ID" placeholder="Search ad, client or ad ID">
+  {# Every change type, always - a filter that appears only once the history is
+     varied enough reads as a filter that is broken the rest of the time. #}
+  <select name="type" aria-label="Change type">
+    <option value="">Change: any</option>
+    {% for v, lbl in type_label.items() %}<option value="{{ v }}" {{ 'selected' if request.args.get('type') == v }}>{{ lbl }}</option>{% endfor %}
+  </select>
+  {# The ad's standing TODAY - a different question from what the change was. #}
+  <select name="status" aria-label="Status now">
+    <option value="">Status now: any</option>
+    {% for v, lbl in [('active','Active'),('stopped','Stopped'),('unknown','Unknown')] %}
+    <option value="{{ v }}" {{ 'selected' if request.args.get('status') == v }}>{{ lbl }}</option>
+    {% endfor %}
+  </select>
+  {# Searchable dropdowns, same datalist idiom as the board: every value listed,
+     typing narrows it. #}
+  {% if facets.client %}
+  <input type="search" name="client" list="chclients" value="{{ request.args.get('client','') }}"
+         aria-label="Client" placeholder="Client: any">
+  <datalist id="chclients">{% for v in facets.client %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+  {% endif %}
+  {% if facets.campaign %}
+  <input type="search" name="campaign" list="chcamps" value="{{ request.args.get('campaign','') }}"
+         aria-label="Campaign" placeholder="Campaign: any">
+  <datalist id="chcamps">{% for v in facets.campaign %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+  {% endif %}
+  {% if facets.manager and is_admin %}
+  <input type="search" name="manager" list="chmgrs" value="{{ request.args.get('manager','') }}"
+         aria-label="Ads manager" placeholder="Ads manager: any">
+  <datalist id="chmgrs">{% for v in facets.manager %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+  {% endif %}
+  <input type="date" name="from" value="{{ request.args.get('from','') }}" aria-label="Changed from">
+  <input type="date" name="to" value="{{ request.args.get('to','') }}" aria-label="Changed to">
+  <button type="submit">Apply</button>
+</form>
+</div>
+
+<div class="ctrls"><div class="ctrls-row">
+  <details class="viewby">
+    <summary class="vbtn"><span class="vl">Group by</span>
+      <span class="vv">{{ groups_offered[group_key][0] }}</span>
+      <span class="cv" aria-hidden="true">&#9662;</span></summary>
+    <div class="vmenu" role="menu">
+      {% for key, spec in groups_offered.items() %}
+      {# Grouping by ads manager offers a manager one group: their own name. #}
+      {% if not is_manager or key != 'manager' %}
+      <a role="menuitem" href="{{ qs(group=(none if key == '' else key), page=None) }}"
+         class="{{ 'on' if key == group_key }}">{{ spec[0] }}</a>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </details>
+</div></div>
+
+{% macro sorth(label, key) %}
+  {%- set active = (sort_key == key) %}
+  {%- set nxt = (('asc' if sort_dir == 'desc' else 'desc') if active else sorts[key][1]) %}
+  <th scope="col">
+    <a class="{{ 'on' if active }}" href="{{ qs(sort=key, dir=nxt, page=None) }}">{{ label
+      }}{% if active %} {{ ('&#9660;' if sort_dir == 'desc' else '&#9650;') | safe }}{% endif %}</a>
+  </th>
+{% endmacro %}
+
+{% macro rowtable(rows) %}
+<div class="ch frz">
+<table>
+  <thead><tr>
+    {{ sorth('Date of Change', 'when') }}
+    {{ sorth('Change', 'type') }}
+    {{ sorth('Ad', 'ad') }}
+    {# Meta's ad id, and the ONLY thing that separates some of these rows: three ads
+       can share a name AND an ad set (three creatives, one audience), so the name
+       and the ad set both read as identical. The id never changes for the life of
+       the ad, which is why the whole history is keyed on it. #}
+    {{ sorth('Ad ID', 'adid') }}
+    {{ sorth('Client', 'client') }}
+    {{ sorth('Campaign', 'campaign') }}
+    {# The verdict the ad carried on the sweep BEFORE the one that noticed the
+       change. Reading the detecting sweep would answer "gone" for every stop, which
+       is the one case this page exists for. #}
+    <th scope="col">Verdict Before Change</th>
+    <th scope="col">Status now</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      {# Date AND time of the pull that noticed it, in the team's zone - two changes
+         on the same day are different events. #}
+      <td class="mono" data-l="Date of Change">{{ r.detected_at | dtlocal | safe }}</td>
+      <td data-l="Change"><span class="ct c-{{ r.change_type }}">{{ r.type_label }}</span></td>
+      {# The ad set under the name: the same creative runs once per audience, so two
+         rows can honestly share a name - the ad set is what tells them apart. #}
+      <td data-l="Ad" title="{{ r.detail or r.ad_name or '' }}">{{ cells.adname(r.ad_id, r.ad_name or r.ad_id, r.account_id, r.platform, r.campaign_id) }}
+        {%- if r.adset_name %}<span class="who">{{ r.adset_name }}</span>{% endif %}</td>
+      {# Linked into the platform's manager where we know the account, so the id is not
+         just a label to compare - it is the way to go and look at which creative this is. #}
+      <td class="adid" data-l="Ad ID">
+        {%- set u = ad_url(r.account_id, r.ad_id, r.platform, r.campaign_id) %}
+        {%- if u %}<a class="out" href="{{ u }}" target="_blank" rel="noopener noreferrer"
+          title="Open this ad in {{ platform_display(r.platform) }}">{{ r.ad_id }}<span class="ext" aria-hidden="true">&#8599;</span><span class="sr-only"> (opens {{ platform_display(r.platform) }})</span></a>
+        {%- else %}{{ r.ad_id }}{% endif %}</td>
+      <td data-l="Client">{{ r.client or '&mdash;' | safe }}</td>
+      <td data-l="Campaign">{{ r.campaign_name or '&mdash;' | safe }}</td>
+      <td data-l="Verdict Before Change">
+        {%- if r.verdict_before %}<span class="ct c-{{ 'stopped' if r.verdict_before == 'cut' else 'renamed' }}"
+          title="{{ r.verdict_before_reason or '' }}">{{ r.verdict_before | verdict }}</span>
+        {%- else %}<span class="faint">&mdash;</span>{% endif %}</td>
+      <td data-l="Status now">
+        {%- if r.status_now %}<span class="st-{{ r.status_now }}">{{ r.status_now }}</span>
+        {%- else %}<span class="faint">&mdash;</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="faint" style="padding:20px 14px">Nothing matches those filters.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% if groups is not none %}
+  {% for g in groups %}
+    <div class="gsec">{{ g.name }} <span class="n">{{ g.count }} change{{ '' if g.count == 1 else 's' }}</span></div>
+    {{ rowtable(g.rows) }}
+  {% else %}
+    <p class="note">Nothing matches those filters.</p>
+  {% endfor %}
+{% else %}
+  {{ rowtable(rows) }}
+  {% if pg and pg.total %}
+  <nav class="pager" aria-label="Pages">
+    <span class="count">{{ pg.first_index }}&ndash;{{ pg.last_index }} of {{ pg.total }}</span>
+    <span class="perpage">Rows
+      {% for n in page_sizes %}<a href="{{ qs(per=(none if n == 50 else n), page=None) }}"
+         class="{{ 'on' if n == per }}">{{ n }}</a>{% endfor %}</span>
+    <div class="pages">
+      {% if pg.has_prev %}<a href="{{ qs(page=pg.page-1) }}" rel="prev">Prev</a>{% else %}<span class="off">Prev</span>{% endif %}
+      {% for p in pg.window %}
+        {% if p is none %}<span class="gap">&hellip;</span>
+        {% elif p == pg.page %}<a class="on" href="{{ qs(page=p) }}" aria-current="page">{{ p }}</a>
+        {% else %}<a href="{{ qs(page=p) }}">{{ p }}</a>{% endif %}
+      {% endfor %}
+      {% if pg.has_next %}<a href="{{ qs(page=pg.page+1) }}" rel="next">Next</a>{% else %}<span class="off">Next</span>{% endif %}
+    </div>
+  </nav>
+  {% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block script %}
+{% if view == 'trends' %}
+{% include "_trendchart.html" %}
+{% endif %}
+{% endblock %}

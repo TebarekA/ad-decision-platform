@@ -1,0 +1,166 @@
+{# Every LLM answer ever, per ad, by category. Read-only.
+
+   One entry is one real call. Later sweeps reuse it from the cache, so the same answer
+   never appears twice - what you see here is exactly what was paid for. A client-level
+   or creative-level answer is shown under every ad it applies to and says so. #}
+{% extends "base.html" %}
+{% block title %}LLM Usage &middot; AdPilot{% endblock %}
+{% block style %}
+.panel{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+  box-shadow:var(--shadow);padding:16px 18px;margin:0 0 14px}
+.note{color:var(--muted);margin:0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:0 0 14px}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:var(--t-xs);color:var(--muted)}
+.filters select,.filters input{font:inherit;font-size:var(--t-sm);padding:6px 9px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface);color:var(--text);min-width:150px}
+.filters button,.filters a.clear{font:inherit;font-size:var(--t-sm);padding:7px 12px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface-2);color:var(--text);cursor:pointer;
+  text-decoration:none}
+.count{color:var(--faint);font-size:var(--t-xs);margin:0 0 10px}
+.adh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin:0 0 8px}
+.adh .client{font-weight:650}
+.adh .name{color:var(--muted)}
+.adh .id{color:var(--faint);font-size:var(--t-xs);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.cat{padding:8px 0;border-top:1px solid var(--border)}
+.cat h3{margin:0 0 6px;font-size:var(--t-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ans{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;padding:6px 0;
+  border-bottom:1px dashed color-mix(in srgb,var(--border) 60%,transparent);font-size:var(--t-sm)}
+.ans:last-child{border-bottom:none}
+.ans .meta{color:var(--faint);font-size:var(--t-xs);line-height:1.5}
+.ans .meta b{color:var(--muted);font-weight:600}
+.ans .body .l{display:grid;grid-template-columns:84px 1fr;gap:8px;padding:1px 0}
+.ans .body .k{color:var(--muted)}
+.ans .body .v{overflow-wrap:anywhere}
+.ans .shared{display:inline-block;margin-top:4px;font-size:var(--t-xs);color:var(--accent);
+  background:var(--accent-soft);border-radius:999px;padding:1px 8px}
+.cost h2{margin:0 0 4px;font-size:var(--t-lg)}
+.cost .sub{color:var(--muted);font-size:var(--t-sm);margin:0 0 14px;max-width:70ch;line-height:1.5}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 16px}
+.kpi{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)}
+.kpi .k{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
+.kpi .v{font-size:var(--t-xl);font-weight:700;margin:2px 0 0;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:var(--t-xs);color:var(--muted)}
+.kpi .track{background:var(--border);border-radius:4px;height:6px;overflow:hidden;margin-top:6px}
+.kpi .fill{height:100%;background:var(--accent);border-radius:4px}
+.kpi .fill.hot{background:var(--bad)}
+.costcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.costcols h3{margin:0 0 8px;font-size:var(--t-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dbar{display:grid;grid-template-columns:52px 1fr 64px;gap:8px;align-items:center;padding:2px 0;font-size:var(--t-xs)}
+.dbar .lbl{color:var(--muted);white-space:nowrap}
+.dbar .track{background:var(--surface-2);border-radius:4px;height:12px;overflow:hidden}
+.dbar .fill{height:100%;background:var(--accent);min-width:1px;border-radius:4px}
+.dbar .val{text-align:right;font-variant-numeric:tabular-nums}
+.ctab{width:100%;border-collapse:collapse;font-size:var(--t-sm)}
+.ctab td{padding:4px 0;border-bottom:1px dashed color-mix(in srgb,var(--border) 60%,transparent)}
+.ctab td.r{text-align:right;font-variant-numeric:tabular-nums}
+.pager{display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--muted);
+  font-size:var(--t-sm);margin:6px 0 0}
+.pager a{text-decoration:none;padding:6px 12px;border-radius:8px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text)}
+@media(max-width:720px){ .ans{grid-template-columns:1fr} .ans .body .l{grid-template-columns:1fr} }
+{% endblock %}
+
+{% block h1 %}LLM Usage{% endblock %}
+{% block sub %}Every answer the model has given, per ad. One entry is one real call; later
+sweeps reuse it from the cache, so nothing here is repeated and nothing here is a guess
+about what was asked.{% endblock %}
+
+{% block body %}
+{% if cost %}
+<section class="panel cost">
+  <h2>Spend</h2>
+  <p class="sub">What the model has cost, summed from the stored answers - every call billed at
+    the paid-tier sheet from Gemini's own token counts. The guard stops the layer at
+    ${{ '%.2f' | format(cost.caps.run) }} a run and ${{ '%.2f' | format(cost.caps.day) }} a rolling day.</p>
+  <div class="kpis">
+    <div class="kpi"><div class="k">Today</div><div class="v">${{ '%.2f' | format(cost.today.usd) }}</div>
+      <div class="s">{{ cost.today.calls }} call{{ '' if cost.today.calls == 1 else 's' }}</div></div>
+    <div class="kpi"><div class="k">Last 24 h &middot; the guard</div><div class="v">${{ '%.2f' | format(cost.day_guard_usd) }}</div>
+      <div class="s">{{ cost.day_pct }}% of the ${{ '%.0f' | format(cost.caps.day) }} daily cap</div>
+      <div class="track"><div class="fill{{ ' hot' if cost.day_pct >= 80 }}" style="width:{{ cost.day_pct }}%"></div></div></div>
+    <div class="kpi"><div class="k">7 days</div><div class="v">${{ '%.2f' | format(cost.week.usd) }}</div>
+      <div class="s">{{ cost.week.calls }} calls</div></div>
+    <div class="kpi"><div class="k">30 days</div><div class="v">${{ '%.2f' | format(cost.month.usd) }}</div>
+      <div class="s">{{ cost.month.calls }} calls</div></div>
+  </div>
+  <div class="costcols">
+    <div>
+      <h3>By day</h3>
+      {% for d in cost.by_day %}
+      <div class="dbar"><span class="lbl">{{ d.day }}</span>
+        <span class="track"><span class="fill" style="display:block;width:{{ (100 * d.usd / cost.by_day_max) | round(1) if cost.by_day_max else 0 }}%"></span></span>
+        <span class="val">${{ '%.2f' | format(d.usd) }}</span></div>
+      {% endfor %}
+    </div>
+    <div>
+      <h3>By kind &middot; 30 days</h3>
+      <table class="ctab">{% for j in cost.by_job %}<tr><td>{{ j.label }}</td><td class="r">{{ j.calls }}</td><td class="r">${{ '%.3f' | format(j.usd) }}</td></tr>{% else %}<tr><td class="faint">nothing yet</td></tr>{% endfor %}</table>
+    </div>
+    <div>
+      <h3>By client &middot; 30 days</h3>
+      <table class="ctab">{% for c in cost.by_client %}<tr><td>{{ c.client }}</td><td class="r">{{ c.calls }}</td><td class="r">${{ '%.3f' | format(c.usd) }}</td></tr>{% else %}<tr><td class="faint">nothing yet</td></tr>{% endfor %}</table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<form method="get" class="filters" action="/llm">
+  {% if request.args.get('platform') %}<input type="hidden" name="platform" value="{{ request.args.get('platform') }}">{% endif %}
+  <label>Client
+    <select name="client">
+      <option value="">All clients</option>
+      {% for key, name in clients %}<option value="{{ key }}" {{ 'selected' if filters.client == key }}>{{ name }}</option>{% endfor %}
+    </select></label>
+  <label>Ad id <input type="text" name="ad" value="{{ filters.ad }}" placeholder="e.g. 120001"></label>
+  <label>Kind
+    <select name="job">
+      <option value="">Every kind</option>
+      {% for key, name in jobs %}<option value="{{ key }}" {{ 'selected' if filters.job == key }}>{{ name }}</option>{% endfor %}
+    </select></label>
+  <label>Sweep <input type="text" name="run" value="{{ filters.run }}" placeholder="run id"></label>
+  <button type="submit">Filter</button>
+  {% if filters.client or filters.ad or filters.job or filters.run %}<a class="clear" href="/llm{% if request.args.get('platform') %}?platform={{ request.args.get('platform') }}{% endif %}">Clear</a>{% endif %}
+</form>
+
+{% if note %}<div class="panel"><p class="note">{{ note }}</p></div>{% endif %}
+
+{% if groups %}
+<p class="count">{{ total }} answer{{ '' if total == 1 else 's' }} stored{% if total > per_page %}, showing {{ (page_no - 1) * per_page + 1 }}&ndash;{{ [page_no * per_page, total] | min }}{% endif %}</p>
+{% for g in groups %}
+<section class="panel">
+  <div class="adh">
+    <span class="client">{{ g.client or 'Unknown client' }}</span>
+    {% if g.ad_name %}<span class="name">{{ g.ad_name }}</span>{% elif g.ad_id is none %}<span class="name">client-level answers</span>{% endif %}
+    {% if g.ad_id %}<span class="id">{{ g.ad_id }}</span>{% endif %}
+  </div>
+  {% for job, entries in g.categories.items() %}
+  <div class="cat">
+    <h3>{{ entries[0].job_label }}</h3>
+    {% for e in entries %}
+    <div class="ans">
+      <div class="meta">
+        <b>{{ e.when }}</b><br>
+        sweep {{ e.run_id or '?' }}{% if e.window_days %} &middot; {{ e.window_days }}d{% endif %}<br>
+        {% if e.inputs %}{{ e.inputs }}<br>{% endif %}
+        {{ e.tokens_in or 0 }} in &middot; {{ e.tokens_out or 0 }} out &middot; ${{ '%.4f' | format(e.usd or 0) }}
+        {% if e.shared %}<br><span class="shared">shared with {{ e.shared }} other ad{{ '' if e.shared == 1 else 's' }}{% if e.more %}, {{ e.more }} not listed{% endif %}</span>{% endif %}
+      </div>
+      <div class="body">
+        {% for k, v in e.lines %}<div class="l"><span class="k">{{ k }}</span><span class="v">{{ v }}</span></div>{% endfor %}
+        {% if e.exemplar_ad_id %}<div class="l"><span class="k">about</span><span class="v">exemplar ad {{ e.exemplar_ad_id }}</span></div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% set q = request.args.to_dict() %}
+<div class="pager">
+  <span>{% if page_no > 1 %}{% set _ = q.update({'page': page_no - 1}) %}<a href="{{ url_for('llm_analysis', **q) }}">&larr; Newer</a>{% endif %}</span>
+  <span>page {{ page_no }}</span>
+  <span>{% if page_no * per_page < total %}{% set _ = q.update({'page': page_no + 1}) %}<a href="{{ url_for('llm_analysis', **q) }}">Older &rarr;</a>{% endif %}</span>
+</div>
+{% endif %}
+{% endblock %}

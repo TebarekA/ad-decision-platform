@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Setup checklist &middot; AdPilot{% endblock %}
+{% block style %}
+.progress{display:flex;align-items:center;gap:14px;margin:0 0 24px;padding:16px 18px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.progress .n{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;line-height:1}
+.track{flex:1;height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;min-width:80px}
+.track i{display:block;height:100%;background:var(--accent);border-radius:5px;transition:width .35s ease}
+.who{display:flex;gap:8px;align-items:center;margin:0 0 22px;flex-wrap:wrap}
+.who input{
+  font:inherit;font-size:var(--t-md);padding:8px 12px;border-radius:10px;
+  border:1px solid var(--control-border);background:var(--surface);color:var(--text);min-width:190px}
+.who input:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.group{margin:0 0 12px}
+.group h2{display:flex;align-items:baseline;gap:9px}
+.group h2 .c{font-size:var(--t-sm);font-weight:600;color:var(--faint);letter-spacing:.03em}
+ul.items{list-style:none;margin:0;padding:0;border:1px solid var(--border);border-radius:var(--radius);
+  overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+ul.items li{border-bottom:1px solid var(--border)}
+ul.items li:last-child{border-bottom:none}
+label.item{display:flex;gap:13px;padding:14px 16px;cursor:pointer;align-items:flex-start}
+label.item:hover{background:var(--surface-2)}
+label.item input{
+  appearance:none;flex:none;width:20px;height:20px;margin:1px 0 0;border-radius:6px;
+  border:1.5px solid var(--control-border);background:var(--surface);cursor:pointer;
+  position:relative;transition:background .15s,border-color .15s}
+label.item input:hover{border-color:var(--accent-line)}
+label.item input:checked{background:var(--accent);border-color:var(--accent)}
+label.item input:checked::after{
+  content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;
+  border:solid var(--surface);border-width:0 2px 2px 0;transform:rotate(42deg)}
+label.item input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (forced-colors:active){
+  /* the tick is drawn from border-color, which is force-overridden - fall back to the
+     real control, which the high-contrast theme knows how to render */
+  label.item input{appearance:auto}
+}
+.itxt{flex:1;min-width:0}
+.ttl{font-weight:600;display:flex;gap:9px;align-items:baseline;flex-wrap:wrap}
+.det{color:var(--muted);font-size:var(--t-md);margin-top:3px}
+.owner{font-size:var(--t-xs);font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  padding:2px 7px;border-radius:6px;background:var(--surface-2);color:var(--muted);flex:none}
+.owner.them{background:var(--accent-soft);color:var(--accent)}
+/* line-through plus the muted colour is enough completion signal; the opacity fade on
+   top of it dropped the detail text to 2.6:1 */
+li.done .ttl{text-decoration:line-through;text-decoration-color:var(--faint);color:var(--muted)}
+.saved{font-size:12px;color:var(--good)}
+.err{font-size:var(--t-sm);color:var(--bad);padding:0 16px 12px 49px}
+.err[hidden]{display:none}
+@media(max-width:640px){
+  /* iOS Safari zooms the viewport for any focused control under 16px, and does not
+     zoom back out on blur. */
+  .who input{font-size:16px}
+}
+@media(max-width:480px){
+  .progress{flex-wrap:wrap;row-gap:10px}
+  .track{flex-basis:100%;order:3;min-width:0}
+  .who input{flex:1 1 100%}
+}
+{% endblock %}
+{% block h1 %}What we still need{% endblock %}
+{% block sub %}A shared list so nothing sits waiting on a reply nobody saw. Tick an item
+and everyone looking at this page sees it &mdash; the state is saved, not just on your
+screen.{% endblock %}
+
+{% block body %}
+
+<div class="progress">
+  <div class="n mono" id="pct">{{ pct }}%</div>
+  <div class="track" id="bar-r" role="progressbar" aria-label="Setup completion"
+       aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}">
+    <i id="bar" style="width:{{ pct }}%"></i></div>
+  <div class="muted" style="font-size:var(--t-md);white-space:nowrap" aria-live="polite">
+    <span id="ndone">{{ done_count }}</span> of {{ total }} done</div>
+</div>
+
+<div class="who">
+  <label for="who" class="muted" style="font-size:var(--t-md)">Your name, so we know who ticked what:</label>
+  <input id="who" placeholder="e.g. Jordan" autocomplete="name">
+  <span class="saved" id="saved" role="status"></span>
+</div>
+
+{% if not persisted %}
+<div class="banner caution"><span class="ico">&#9679;</span>
+  <div><b>Not saving right now.</b> Ticks will show on your screen but will not reach
+  anyone else. We are looking at it.</div></div>
+{% endif %}
+
+{% for group, items in groups %}
+<div class="group">
+  <h2>{{ group }} <span class="c">{{ items | selectattr('key', 'in', done_keys) | list | length }}/{{ items|length }}</span></h2>
+  <ul class="items">
+  {% for it in items %}
+    <li class="{{ 'done' if it.key in done_keys }}" data-key="{{ it.key }}">
+      <label class="item">
+        <input type="checkbox" {{ 'checked' if it.key in done_keys }} data-key="{{ it.key }}">
+        <span class="itxt">
+          <span class="ttl">{{ it.label }}
+            <span class="owner {{ 'them' if it.owner == 'Example Agency' }}">{{ it.owner }}</span>
+          </span>
+          <span class="det">{{ it.detail }}</span>
+        </span>
+      </label>
+      <div class="err" role="alert" hidden></div>
+    </li>
+  {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+
+<p class="note faint" style="font-size:var(--t-sm);margin-top:26px">
+  Anything unclear on this list is faster to sort on a call than over email &mdash; happy to
+  jump on one any time.
+</p>
+{% endblock %}
+{% block script %}
+<script>
+(function(){
+  var who = document.getElementById('who');
+  try { who.value = localStorage.getItem('siq_who') || localStorage.getItem('builder_who') || ''; } catch(e){}
+  who.addEventListener('input', function(){
+    try { localStorage.setItem('siq_who', who.value); } catch(e){}
+  });
+
+  var total = {{ total }};
+  function repaint(){
+    var n = document.querySelectorAll('ul.items input:checked').length;
+    var pct = total ? Math.round(n / total * 100) : 0;
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('bar').style.width = pct + '%';
+    document.getElementById('bar-r').setAttribute('aria-valuenow', pct);
+    document.getElementById('ndone').textContent = n;
+    document.querySelectorAll('.group').forEach(function(g){
+      var c = g.querySelectorAll('input:checked').length,
+          t = g.querySelectorAll('input').length;
+      g.querySelector('h2 .c').textContent = c + '/' + t;
+    });
+  }
+  var flash = document.getElementById('saved');
+  document.querySelectorAll('ul.items input').forEach(function(box){
+    box.addEventListener('change', function(){
+      var li = box.closest('li'), err = li.querySelector('.err');
+      li.classList.toggle('done', box.checked);
+      repaint();
+      fetch('/setup/toggle', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({key: box.dataset.key, done: box.checked, by: who.value || ''})
+      }).then(function(r){ return r.json(); }).then(function(d){
+        if(!d.ok){ throw new Error(d.error || 'not saved'); }
+        err.hidden = true; err.textContent = '';
+        flash.textContent = 'saved';
+        setTimeout(function(){ flash.textContent = ''; }, 1500);
+      }).catch(function(){
+        // Revert rather than leave a tick that never persisted - a checkbox that lies
+        // is worse than one that refuses. The message stays until the next success:
+        // a timeout would clear it before a screen reader or magnifier user reached it.
+        box.checked = !box.checked;
+        li.classList.toggle('done', box.checked);
+        repaint();
+        err.textContent = 'Not saved — that tick was undone. Try again in a moment.';
+        err.hidden = false;
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

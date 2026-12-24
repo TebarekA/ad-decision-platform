@@ -1,0 +1,154 @@
+<script>
+(function () {
+  var form = document.getElementById('trendform');
+  // Select all / none for the ad list
+  document.querySelectorAll('.adpick .lnk').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var on = b.dataset.pick === 'all';
+      document.querySelectorAll('.adlist input[type=checkbox]').forEach(function (c) { c.checked = on; });
+    });
+  });
+  // A short query string: nothing when every ad is ticked; otherwise the shorter of
+  // the ticked list (ad=) and the unticked list (skip=). Big accounts overran the
+  if (form) form.addEventListener('submit', function () {
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('.adlist input[type=checkbox]'));
+    if (!boxes.length) return;
+    var on = boxes.filter(function (b) { return b.checked; }), off = boxes.filter(function (b) { return !b.checked; });
+    boxes.forEach(function (b) { b.disabled = true; });          // disabled inputs are not sent
+    function hidden(name, value) { var i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; form.appendChild(i); }
+    if (!off.length) return;                                     // all ticked: say nothing
+    if (off.length <= on.length) { hidden('skipsel', '1'); off.forEach(function (b) { hidden('skip', b.value); }); }
+    else { hidden('adsel', '1'); on.forEach(function (b) { hidden('ad', b.value); }); }
+  });
+
+  var dataEl = document.getElementById('trend-data');
+  var svg = document.getElementById('trendchart');
+  if (!dataEl || !svg) return;
+  var data = JSON.parse(dataEl.textContent);
+  var pts = data.points, marks = data.marks || {};
+  // What can be drawn, its unit, its axis group and its label come from the toggles the
+  var toggles = Array.prototype.slice.call(document.querySelectorAll('.toggles input[data-metric]'));
+  var METRICS = toggles.length
+    ? toggles.map(function (cb) { return [cb.dataset.metric, cb.dataset.unit || '', cb.dataset.axis || 'own', cb.dataset.label || cb.dataset.metric]; })
+    : [['cpm', '$', 'usd', 'CPM'], ['ctr', '%', 'pct', 'Click-through'], ['opt_in', '%', 'pct', 'Opt-in']];
+  var UNIT = {}, AXIS = {}, LABEL = {}, shown = {};
+  METRICS.forEach(function (m) { UNIT[m[0]] = m[1]; AXIS[m[0]] = m[2]; LABEL[m[0]] = m[3]; shown[m[0]] = true; });
+  toggles.forEach(function (cb) { shown[cb.dataset.metric] = cb.checked; });
+  var tip = document.getElementById('trendtip');
+  var NS = 'http://www.w3.org/2000/svg';
+  var EYE = '<svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var pinned = false, hideTimer = null;
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+  function fmt(k, v) {
+    if (v == null) return '-';
+    if (UNIT[k] === '$') return '$' + v.toFixed(2);
+    if (UNIT[k] === '%') return v.toFixed(2) + '%';
+    return Math.round(v).toLocaleString();
+  }
+  function section(title, sec) {
+    var html = '<div class="sec">' + title + ' <span class="faint">(' + sec.n + ')</span></div>';
+    if (!sec.n) return html + '<div class="none">none</div>';
+    sec.types.forEach(function (t) {
+      html += '<details><summary>' + esc(t.phrase) + EYE + '</summary><ul>';
+      t.ads.forEach(function (a) { html += '<li>' + esc(a.ad) + (a.campaign ? ' <span class="faint">(' + esc(a.campaign) + ')</span>' : '') + ' <span class="faint">' + esc(a.time) + '</span></li>'; });
+      html += '</ul></details>';
+    });
+    return html;
+  }
+  function showTip(p, ch, c) {
+    clearTimeout(hideTimer);
+    var html = '<div class="ph">' + p.date + (data.grain === 'weekly' ? ' (week)' : '') + ' &middot; ' + ch.n + ' change' + (ch.n === 1 ? '' : 's') + '</div>';
+    var vals = METRICS.filter(function (m) { return shown[m[0]]; }).map(function (m) { return esc(LABEL[m[0]]) + ' ' + fmt(m[0], p[m[0]]); });
+    html += '<div class="vals">' + vals.join(' &middot; ') + '</div>';
+    html += section('Changes suggested by AdPilot', ch.suggested) + section('Other changes', ch.other);
+    tip.innerHTML = html;
+    tip.hidden = false;
+    var wrap = svg.parentNode.getBoundingClientRect(), r = c.getBoundingClientRect();
+    var left = r.left - wrap.left + 12; if (left + 340 > wrap.width) left = Math.max(0, r.left - wrap.left - 352);
+    var top = r.top - wrap.top + 12; if (top + 290 > wrap.height) top = Math.max(0, wrap.height - 290);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function hideSoon() { if (pinned) return; clearTimeout(hideTimer); hideTimer = setTimeout(function () { tip.hidden = true; }, 220); }
+  tip.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
+  tip.addEventListener('mouseleave', hideSoon);
+  document.addEventListener('click', function (e) { if (!e.target.closest('#trendtip, #trendchart .mk')) { pinned = false; tip.hidden = true; } });
+  function draw() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var W = svg.clientWidth || 800, H = 340, L = 52, R = 56, T = 14, B = 34;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var iw = W - L - R, ih = H - T - B, n = pts.length;
+    var x = function (i) { return L + (n > 1 ? i * iw / (n - 1) : iw / 2); };
+    // Rates share the % axis on the left, per-unit costs the $ axis on the right; a
+    // total (spend, impressions, clicks, leads) is drawn on its own 0-to-max scale - the
+    // hover carries its figures - because one axis for impressions and leads would
+    // flatten the smaller line to nothing.
+    function maxOf(keys) {
+      var vals = [];
+      pts.forEach(function (p) { keys.forEach(function (k) { if (shown[k] && p[k] != null) vals.push(p[k]); }); });
+      var max = vals.length ? Math.max.apply(null, vals) : 1;
+      return max > 0 ? max : 1;
+    }
+    function scaleFor(max) { var m = max * 1.12; return function (v) { return T + ih - (v / m) * ih; }; }
+    var pctKeys = METRICS.filter(function (m) { return AXIS[m[0]] === 'pct'; }).map(function (m) { return m[0]; });
+    var usdKeys = METRICS.filter(function (m) { return AXIS[m[0]] === 'usd'; }).map(function (m) { return m[0]; });
+    var pctMax = maxOf(pctKeys), usdMax = maxOf(usdKeys);
+    var yPct = scaleFor(pctMax), yUsd = scaleFor(usdMax);
+    var yOf = {};
+    METRICS.forEach(function (m) {
+      var k = m[0];
+      yOf[k] = AXIS[k] === 'pct' ? yPct : AXIS[k] === 'usd' ? yUsd : scaleFor(maxOf([k]));
+    });
+    for (var g = 0; g <= 4; g++) {
+      var yy = T + ih * g / 4;
+      svg.appendChild(el('line', { x1: L, x2: W - R, y1: yy, y2: yy, 'class': 'grid' }));
+    }
+    var anyPct = pctKeys.some(function (k) { return shown[k]; }), anyUsd = usdKeys.some(function (k) { return shown[k]; });
+    for (var g2 = 0; g2 <= 4; g2++) {
+      var frac = 1 - g2 / 4, yy2 = T + ih * g2 / 4 + 4;
+      if (anyPct) svg.appendChild(el('text', { x: L - 6, y: yy2, 'text-anchor': 'end', 'class': 'ax' }, (pctMax * 1.12 * frac).toFixed(2) + '%'));
+      if (anyUsd) svg.appendChild(el('text', { x: W - R + 6, y: yy2, 'class': 'ax' }, '$' + (usdMax * 1.12 * frac).toFixed(0)));
+    }
+    var step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 70))));
+    pts.forEach(function (p, i) {
+      if (i % step === 0 || i === n - 1) svg.appendChild(el('text', { x: x(i), y: H - 10, 'text-anchor': 'middle', 'class': 'ax' }, p.date.slice(5)));
+    });
+    METRICS.forEach(function (m) {
+      var k = m[0];
+      if (!shown[k]) return;
+      var d = '', started = false;
+      pts.forEach(function (p, i) {
+        if (p[k] == null) { started = false; return; }
+        d += (started ? ' L ' : ' M ') + x(i).toFixed(1) + ' ' + yOf[k](p[k]).toFixed(1);
+        started = true;
+      });
+      svg.appendChild(el('path', { d: d.trim(), 'class': 'ln ln-' + k }));
+    });
+    pts.forEach(function (p, i) {
+      var ch = marks[p.date];
+      if (!ch || !ch.n) return;
+      METRICS.forEach(function (m) {
+        var k = m[0];
+        if (!shown[k] || p[k] == null) return;
+        var c = el('circle', { cx: x(i), cy: yOf[k](p[k]), r: 6, 'class': 'mk ln-' + k, tabindex: 0 });
+        c.addEventListener('mouseenter', function () { if (!pinned) showTip(p, ch, c); });
+        c.addEventListener('focus', function () { showTip(p, ch, c); });
+        c.addEventListener('mouseleave', hideSoon);
+        c.addEventListener('click', function (e) { e.stopPropagation(); pinned = true; showTip(p, ch, c); });
+        svg.appendChild(c);
+      });
+    });
+  }
+  document.querySelectorAll('.toggles input[data-metric]').forEach(function (cb) {
+    cb.addEventListener('change', function () { shown[cb.dataset.metric] = cb.checked; draw(); });
+  });
+  window.addEventListener('resize', draw);
+  draw();
+  window.addEventListener('resize', draw);
+})();
+</script>

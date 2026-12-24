@@ -1,0 +1,167 @@
+{# The cells every ad list shares: the verdict pill, the AI tip, the warnings and the
+   creative description. Short in the cell, full on hover. Nothing here can widen a
+   column: every in-cell element truncates inside its track and only the hover panel
+   (.pop-body, base.html) escapes.
+
+   "None" is a value, not an absence. An ad with no tip shows a grey "none" whose hover
+   says WHY, from code alone - the verdict, the comparable group, the exemplars, the
+   model's state this sweep. An ad with no description shows the film icon struck
+   through, with the same kind of reason. Neither reason ever costs an LLM call.
+
+   The pill is coloured by ACTION and carries its full label as a title, so a truncated
+   pill still reads in full on hover. #}
+
+{% macro pill(r, titles=True) -%}
+<span class="vd v-{{ r.action }}"{% if titles %} title="{{ r.label }}"{% endif %}>{{ r.label }}</span>
+{%- if r.secondary %}<span class="vd sec v-{{ r.secondary.action }}"{% if titles %} title="{{ r.secondary.reason }}"{% endif %}>{{ r.secondary.label }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro pill_hover(r) -%}
+<span class="just vpill" tabindex="0">{{ pill(r, titles=False) }}<span class="jbody">
+  {%- if r.explanation %}{{ explain(r.explanation, r.secondary, measurements=False) }}
+  {%- elif r.secondary %}<b>{{ r.label }}</b> &mdash; {{ r.reason }}<br><b>{{ r.secondary.label }}</b> &mdash; {{ r.secondary.reason or 'No reasoning recorded.' }}
+  {%- else %}{{ r.reason }}{% endif %}</span></span>
+{%- endmacro %}
+
+
+{% macro adname(ad_id, name, account_id, platform=None, campaign_id=None, adset_id=None) -%}
+{%- set u = ad_url(account_id, ad_id, platform, campaign_id, adset_id) -%}
+{%- set where = platform_display(platform) -%}
+<span class="adnm">
+{%- if u -%}
+<a class="out" href="{{ u }}" target="_blank" rel="noopener noreferrer" title="Open this ad in {{ where }}">{{ name }}<span class="ext" aria-hidden="true">&#8599;</span><span class="sr-only"> (opens {{ where }})</span></a>
+{%- else -%}
+<a class="adlink" href="{{ url_for('ad_page', ad_id=ad_id) }}">{{ name }}</a>
+{%- endif -%}
+<a class="adpg" href="{{ url_for('ad_page', ad_id=ad_id) }}" title="Open this ad's page in AdPilot"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h6"/></svg><span class="sr-only">Ad page</span></a>
+</span>
+{%- endmacro %}
+{% macro ref_line(refs) -%}
+{%- if refs %}<p class="rfl">Reference ad: {% for x in refs %}{% set xp = x.platform if x.platform is defined else (platform_key if platform_key is defined else none) %}{% set mu = ad_url(x.account_id, x.id, xp, x.campaign_id if x.campaign_id is defined else none, x.adset_id if x.adset_id is defined else none) if (x.account_id and x.id) else none %}{% if mu %}<a class="out" href="{{ mu }}" target="_blank" rel="noopener noreferrer" title="Open the reference ad in {{ platform_display(xp) }}">{{ x.ad }}<span class="ext" aria-hidden="true">&#8599;</span></a>{% else %}{{ x.ad }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif -%}
+{%- endmacro %}
+{% macro ai_tip(r) -%}
+{%- if r.tips -%}
+<span class="pop" tabindex="0" aria-label="Suggestions: {{ r.tips | length }}, first {{ r.suggestion_label }}">
+  <span class="tip-k">{{ r.suggestion_label }}</span>{% if r.tips_more %}<span class="tip-n" title="{{ r.tips_more }} more tip{{ '' if r.tips_more == 1 else 's' }}">+{{ r.tips_more }}</span>{% endif %}
+  <span class="pop-body" role="tooltip">{% for t in r.tips %}<div class="ph">{{ loop.index }}. {{ t.label }}{% if t.owner %} &middot; {{ t.owner }}{% endif %}</div><p>{{ t.final_text }}{% if t.since %} <span class="faint">(since {{ t.since }})</span>{% endif %}{% if t.sstatus %} <span class="faint">&middot; {{ t.sstatus.status | capitalize }}</span>{% endif %}</p>{{ ref_line(t.refs) }}{% endfor %}</span>
+</span>
+{%- else -%}
+<span class="pop" tabindex="0" aria-label="No suggestion">
+  <span class="tip-k none">none</span>
+  <span class="pop-body" role="tooltip"><div class="ph">No suggestion</div><p>{{ r.tip_note }}</p></span>
+</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro client_tips(groups, count) -%}
+{%- if groups %}
+<span class="pop" tabindex="0" aria-label="Suggestions for this client: {{ count }}">
+  <span class="tip-k">{{ count }} suggestion{{ '' if count == 1 else 's' }}</span>
+  <span class="pop-body wide" role="tooltip">
+    {%- for g in groups %}<div class="ph">{{ g.title }}</div>
+      {%- for t in g.entries %}<p>{{ t.final_text }}{% if t.since %} <span class="faint">(since {{ t.since }})</span>{% endif %}{% if t.sstatus %} <span class="faint">&middot; {{ t.sstatus.status | capitalize }}</span>{% endif %}</p>{{ ref_line(t.refs) }}<p class="ta">Applies to {{ t.ads | length }} ad{{ '' if t.ads | length == 1 else 's' }}: {{ t.ads[:3] | join(', ') }}{% if t.ads | length > 3 %} and {{ t.ads | length - 3 }} more{% endif %}</p>{% endfor %}
+    {%- endfor %}
+  </span>
+</span>
+{%- else %}
+<span class="pop" tabindex="0" aria-label="No suggestions for this client">
+  <span class="tip-k none">none</span>
+  <span class="pop-body" role="tooltip"><div class="ph">No suggestions</div><p>None of this client's ads has a suggestion this sweep. Tips are only made for ads whose verdict calls for a change and that have a comparable group or a same-creative twin.</p></span>
+</span>
+{%- endif %}
+{%- endmacro %}
+
+{% macro status(r, next) -%}
+{%- set rp = role_prefix if role_prefix is defined and role_prefix else '' -%}
+{{ status_form(r, next, rp ~ 'primary') }}
+{%- if r.secondary_status %}<div class="stsec"><span class="stsk">{{ r.secondary.label }}</span>{{ status_form(r.secondary_status, next, rp ~ 'secondary') }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro status_form(r, next, role) -%}
+{%- if r.status_key %}
+<form class="stf st-{{ r.status_key }}" method="post" action="/status" data-prev="{{ 'done' if r.status_key in ('done', 'confirmed') else r.status_key }}">
+  <input type="hidden" name="ad_id" value="{{ r.ad_id }}"><input type="hidden" name="role" value="{{ role }}"><input type="hidden" name="next" value="{{ next }}">
+  <input type="hidden" name="reason" value=""><input type="hidden" name="note" value="">
+  <span class="strow">
+    <select name="status" class="stsel" aria-label="Status of {{ r.ad_name }}"{% if not r.status_editable %} disabled title="Assigned to {{ r.ads_manager or 'another manager' }}"{% endif %}>
+      <option value="pending" {{ 'selected' if r.status_key == 'pending' }}>Pending</option>
+      <option value="done" {{ 'selected' if r.status_key in ('done', 'confirmed') }}>Done</option>
+      <option value="rejected" {{ 'selected' if r.status_key == 'rejected' }}>Rejected</option>
+    </select>
+    <span class="stact" hidden><button type="submit" class="stok" title="Save" aria-label="Save">&#10003;</button><button type="button" class="stno" title="Cancel" aria-label="Cancel">&#10005;</button></span>
+  </span>
+  {%- if r.status_key == 'confirmed' %}<span class="stb ok">Confirmed</span>
+  {%- elif r.status_key == 'done' %}<span class="stb bad">Unconfirmed</span>
+  {%- elif r.status_key == 'rejected' %}<span class="stq" title="{{ r.status_hint or '' }}">{{ r.status_note | replace('Rejected: ', '') }}</span>
+  {%- else %}{% if r.status_note and r.status_note.startswith('Pending for') %}<span class="stq">{{ r.status_note | replace('Pending for ', 'for ') }}</span>{% endif %}{% if r.status_hint %}<span class="sth">{{ r.status_hint }}</span>{% endif %}{% endif %}
+</form>
+{%- else %}<span class="faint">&mdash;</span>{% endif %}
+{%- endmacro %}
+
+{% macro explain(x, sec=None, measurements=True) -%}
+<div class="xpl">
+  <div class="xh">Actions to be taken</div>
+  <ol class="xact">{% for a in x.actions %}<li>{{ a }}</li>{% endfor %}</ol>
+  {%- if sec and x.secondary and x.secondary.actions %}
+  <div class="xsub">For <b>{{ sec.label }}</b>:</div>
+  <ol class="xact">{% for a in x.secondary.actions %}<li>{{ a }}</li>{% endfor %}</ol>
+  {%- endif %}
+  {%- if measurements %}
+  <div class="xh">Measurements</div>
+  <table class="xmeas">
+    <thead><tr><th scope="col">Metric</th><th scope="col">This ad</th><th scope="col">Compared to</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+    {%- for m in x.measurements %}
+    <tr><th scope="row">{{ m.label }}</th><td>{{ m.value }}</td><td>{{ m.compare }}</td>
+      <td class="res b-{{ m.band or 'none' }}">{{ m.result }}
+        {%- if m.detail %}<ul class="xchk">{% for c in m.detail %}<li class="{{ 'ok' if c.ok else 'no' }}">{{ c.check }}{% if c.detail %} <span class="faint">({{ c.detail }})</span>{% endif %}</li>{% endfor %}</ul>{% endif %}</td></tr>
+    {%- endfor %}
+    </tbody>
+  </table>
+  {%- endif %}
+  <div class="xh">Analysis</div>
+  {%- for para in x.analysis %}<p class="xp">{{ para }}</p>{% endfor %}
+  {%- if sec %}<p class="xp"><b>{{ sec.label }}</b> &mdash; {{ sec.reason or 'No reasoning recorded.' }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro warnings(r) -%}
+{%- set bad = r.sanity_bad or [] -%}
+{%- if bad | length == 1 -%}
+{%- set m = bad[0] -%}
+<span class="pop" tabindex="0" aria-label="Warning: {{ m.metric }} {{ m.value }} against {{ m.threshold }}">
+  <span class="san">{{ m.metric }}</span>
+  <span class="pop-body" role="tooltip"><div class="ph">{{ m.metric }}</div>
+    <div class="pl"><span class="k">this ad</span><span class="v">{{ m.value }}</span></div>
+    <div class="pl"><span class="k">target</span><span class="v">{{ m.threshold }}</span></div>
+    <p>{{ m.note | capitalize }}. A general warning against the agency's fixed benchmarks. It sits beside the verdict and never changes it.</p></span>
+</span>
+{%- elif bad | length > 1 -%}
+<span class="pop" tabindex="0" aria-label="{{ bad | length }} warnings">
+  <span class="san">{{ bad | length }} warnings</span>
+  <span class="pop-body" role="tooltip"><div class="ph">Under the fixed benchmarks</div>
+    {%- for m in bad %}<div class="pl"><span class="k">{{ m.metric }}</span><span class="v">{{ m.value }} against {{ m.threshold }}</span></div>{% endfor %}
+    <p>General warnings against the agency's fixed benchmarks. They sit beside the verdict and never change it.</p></span>
+</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro creative(r) -%}
+{%- if r.creative_concept or r.creative_hook -%}
+<span class="pop" tabindex="0" aria-label="Creative description">
+  <span class="crb"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5"/></svg></span>
+  <span class="pop-body" role="tooltip"><div class="ph">Creative description</div>
+    {%- if r.creative_format %}<div class="pl"><span class="k">format</span><span class="v">{{ r.creative_format | replace('_', ' ') }}</span></div>{% endif %}
+    {%- if r.creative_concept %}<div class="pl"><span class="k">concept</span><span class="v">{{ r.creative_concept }}</span></div>{% endif %}
+    {%- if r.creative_hook %}<div class="pl"><span class="k">hook</span><span class="v">{{ r.creative_hook }}</span></div>{% endif %}
+    {%- if r.creative_main %}<div class="pl"><span class="k">main content</span><span class="v">{{ r.creative_main }}</span></div>{% endif %}
+    {%- if r.creative_offer %}<div class="pl"><span class="k">offer</span><span class="v">{{ r.creative_offer }}</span></div>{% endif %}
+  </span>
+</span>
+{%- else -%}
+<span class="pop" tabindex="0" aria-label="No creative description">
+  <span class="crb missing"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5"/><path d="M4 22L22 2" stroke-width="2.5"/></svg></span>
+  <span class="pop-body" role="tooltip"><div class="ph">No creative description</div><p>{{ r.creative_note }}</p></span>
+</span>
+{%- endif -%}
+{%- endmacro %}

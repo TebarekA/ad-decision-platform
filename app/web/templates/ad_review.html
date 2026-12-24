@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+{% block title %}{{ client }} &middot; Ad review &middot; AdPilot{% endblock %}
+{% block style %}
+.back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;
+  color:var(--muted);font-size:var(--t-sm);padding:7px 12px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface);margin:0 0 14px}
+.back:hover{background:var(--surface-2);color:var(--text)}
+
+.head{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin:0 0 18px}
+.acct{flex:1;min-width:240px}
+.acct .nm{font-weight:600}
+.acct .sub{color:var(--muted);font-size:var(--t-md);margin-top:2px}
+.tag{display:inline-block;font-size:var(--t-xs);font-weight:650;letter-spacing:.04em;
+  text-transform:uppercase;padding:2px 7px;border-radius:6px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--muted);vertical-align:2px}
+.tag.ok{border-color:var(--good);color:var(--good);background:var(--good-bg)}
+.tag.warn{border-color:var(--warn);color:var(--warn);background:var(--warn-bg)}
+
+.win{display:flex;gap:2px;background:var(--surface-2);padding:3px;border-radius:9px;flex:none}
+.win a{padding:6px 13px;border-radius:7px;text-decoration:none;color:var(--muted);
+  font-size:var(--t-md);font-weight:550}
+.win a.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:1px;
+  background:var(--border);border:1px solid var(--border);border-radius:var(--radius);
+  overflow:hidden;margin:0 0 22px}
+.kpi{background:var(--surface);padding:13px 15px}
+.kpi .k{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);
+  font-weight:650}
+.kpi .v{font-size:19px;font-weight:650;letter-spacing:-.02em;margin-top:3px;
+  font-variant-numeric:tabular-nums}
+.kpi .n{font-size:var(--t-sm);color:var(--faint);margin-top:1px}
+
+.ladder{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 22px}
+.rung{flex:1;min-width:150px;background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:11px 13px}
+.rung .t{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650}
+.rung .v{font-size:17px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.rung .c{font-size:var(--t-sm);color:var(--muted);margin-top:2px}
+.arrow{align-self:center;color:var(--faint);flex:none}
+
+.tally{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:20px;
+  border:1px solid var(--border);background:var(--surface);font-size:var(--t-md)}
+.chip b{font-variant-numeric:tabular-nums}
+/* Keyed on the engine's action values so a reworded label cannot orphan a colour.
+   Three families: stop it, keep it, work on it - plus neutral for do-nothing. */
+.chip.a-cut{border-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+.chip.a-scale,.chip.a-keep{border-color:var(--good);background:var(--good-bg);color:var(--good)}
+.chip.a-landing_page,.chip.a-fix_page_speed,.chip.a-improve_landing_page,.chip.a-improve_page_speed,.chip.a-check_comments{border-color:var(--warn);background:var(--warn-bg);color:var(--warn)}
+.chip.a-new_creative,.chip.a-rewrite,.chip.a-soften,.chip.a-improve_image_headline,.chip.a-improve_copy_offer{border-color:var(--accent-line);background:var(--accent-soft);color:var(--accent)}
+
+.grp{margin:0 0 8px}
+.grp h2{font-size:16px;margin:22px 0 9px;display:flex;align-items:baseline;gap:9px}
+.grp h2 .who{font-size:var(--t-sm);font-weight:500;color:var(--faint);
+  border:1px solid var(--border);border-radius:6px;padding:1px 7px}
+
+ul.ads{list-style:none;margin:0;padding:0;border:1px solid var(--border);
+  border-radius:var(--radius);overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+ul.ads li{border-bottom:1px solid var(--border);padding:13px 15px;display:flex;gap:14px;
+  align-items:flex-start;flex-wrap:wrap}
+ul.ads li:last-child{border-bottom:none}
+ul.ads li:hover{background:var(--hover)}
+.adname{flex:1;min-width:220px}
+.adname .n{font-weight:600;font-size:var(--t-base);word-break:break-word}
+.adname .r{color:var(--muted);font-size:var(--t-md);margin-top:3px;max-width:78ch}
+.adname details.xmore{margin-top:3px;max-width:96ch}
+.adname details.xmore summary{color:var(--muted);font-size:var(--t-md);cursor:pointer;list-style:none}
+.adname details.xmore summary::-webkit-details-marker{display:none}
+.adname details.xmore summary::after{content:" \2014 details";color:var(--accent);font-size:var(--t-sm)}
+.adname details.xmore[open] summary::after{content:" \2014 hide"}
+.adname details.xmore .xpl{margin-top:8px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+/* the client's lead volume against its target, one line under the cards (Phase 2) */
+.volline{margin:-6px 0 14px;padding:8px 12px;border-radius:9px;font-size:var(--t-sm);border:1px solid var(--border);background:var(--surface);color:var(--muted)}
+.volline.short{border-color:var(--warn);background:var(--warn-bg);color:var(--warn)}
+.volline b{font-weight:650}
+.nums{display:flex;gap:16px;flex:none;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.nums div{min-width:66px}
+.nums .k{font-size:var(--t-xs);color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+.nums .v{font-size:var(--t-md);font-weight:600;margin-top:1px}
+.pill{flex:none;font-size:var(--t-xs);font-weight:650;letter-spacing:.03em;text-transform:uppercase;
+  padding:3px 9px;border-radius:7px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.pill.a-cut{background:var(--bad-bg);color:var(--bad)}
+.pill.a-scale,.pill.a-keep{background:var(--good-bg);color:var(--good)}
+.pill.a-landing_page,.pill.a-improve_landing_page,.pill.a-check_comments{background:var(--warn-bg);color:var(--warn)}
+.pill.a-new_creative,.pill.a-rewrite,.pill.a-soften,.pill.a-improve_image_headline,.pill.a-improve_copy_offer,.pill.a-fix_targeting,.pill.a-broaden_audience{background:var(--accent-soft);color:var(--accent)}
+.pill.a-check_tracking,.pill.a-configure_targets,.pill.a-check_delivery,.pill.a-under_delivery,.pill.a-check_pacing,.pill.a-check_arrival,.pill.a-investigate_conversion,.pill.a-not_evaluated,
+.chip.a-check_tracking,.chip.a-configure_targets,.chip.a-check_delivery,.chip.a-under_delivery,.chip.a-check_pacing,.chip.a-check_arrival,.chip.a-investigate_conversion,.chip.a-not_evaluated{background:var(--warn-bg);color:var(--warn)}
+.pill.a-expensive_impressions,.pill.a-cost_rise_shared,.pill.a-budget_raised_cost,.pill.a-investigate_audience,.pill.a-test_creative,.pill.a-investigate_economics,.pill.a-investigate_cost,.pill.a-review_budget,.pill.a-review_allocation,.pill.a-investigate_volume,
+.chip.a-expensive_impressions,.chip.a-cost_rise_shared,.chip.a-budget_raised_cost,.chip.a-investigate_audience,.chip.a-test_creative,.chip.a-investigate_economics,.chip.a-investigate_cost,.chip.a-review_budget,.chip.a-review_allocation,.chip.a-investigate_volume{background:var(--accent-soft);color:var(--accent)}
+.pill.a-scale_pending,.chip.a-scale_pending{background:var(--good-bg);color:var(--good)}
+.pill.a-fix_page_speed,.pill.a-improve_page_speed{background:var(--warn-bg);color:var(--warn)}
+/* watch and hold keep the neutral base - they are the two "do nothing" verdicts and
+   should read differently from everything that is work. */
+
+details.quiet>summary{cursor:pointer;color:var(--muted);font-size:var(--t-md);
+  padding:9px 2px;list-style:none}
+details.quiet>summary::-webkit-details-marker{display:none}
+details.quiet>summary:before{content:"▸  ";color:var(--faint)}
+details.quiet[open]>summary:before{content:"▾  "}
+
+.empty{padding:26px 18px;color:var(--muted);background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius)}
+@media(max-width:720px){
+  .nums{gap:12px}
+  .kpi .v{font-size:17px}
+}
+.shadow{font-size:var(--t-sm);color:var(--muted);margin:0 0 16px}
+.ch{font-size:var(--t-lg);margin:26px 0 10px}
+/* Suggested New Ads and Changes: one table per kind, in the shape of the action lists. */
+.sugs{display:grid;gap:12px}
+.sugwrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surface);box-shadow:var(--shadow)}
+table.sug .ref .k{color:var(--faint);font-weight:500}
+table.sug .ref .rf+.rf{margin-top:6px}
+table.sug .ref .rf div+div{font-weight:400;color:var(--muted)}
+table.sug .wl{margin:0;padding-left:18px;list-style:disc}
+table.sug .wl li{padding:1px 0}
+table.sug .wh{font-weight:600}
+table.sug .wsp{height:8px}
+/* between what the winner says and the suggestion drawn from it: a gap alone read as one statement */
+table.sug .wrule{border-top:1px solid var(--border);margin:7px 0}
+table.sug .fs+.fs{margin-top:4px}
+table.sug .since{color:var(--faint);font-size:var(--t-xs);margin-top:4px}
+table.sug .what .fs{text-align:justify;hyphens:auto}
+table.sug .exact{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+table.sug .exact .xl{font-weight:600}
+table.sug .thumbwrap{display:block;margin-top:6px;cursor:zoom-in}
+table.sug .thumb{display:block;width:100%;max-width:100%;height:auto;border-radius:6px;border:1px solid var(--border)}
+table.sug .sst{overflow-wrap:anywhere}
+table.sug .ssf .ssby{font-size:var(--t-xs)}
+table.sug .refblk{margin-top:10px;text-align:center}
+table.sug .refh{font-size:var(--t-xs);color:var(--faint);text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:3px}
+table.sug .rfa{font-weight:600;font-size:var(--t-sm);word-break:break-word}
+table.sug .rfc{font-weight:400;font-size:var(--t-sm);color:var(--muted);word-break:break-word}
+table.sug .rfch{margin-top:8px}
+table.sug .rfcl{font-size:var(--t-sm);word-break:break-word}
+table.sug details.more{margin-top:8px}
+table.sug details.more summary{cursor:pointer;list-style:none;color:var(--muted);font-size:var(--t-xs);font-weight:600;
+  text-transform:uppercase;letter-spacing:.05em;user-select:none}
+table.sug details.more summary::-webkit-details-marker{display:none}
+table.sug details.more summary::before{content:"+ "}
+table.sug details.more[open] summary::before{content:"\2212 "}
+table.sug details.more .md{margin-top:8px}
+/* the last column sits at the page edge: the hover opens to the LEFT, never off-screen */
+table.sug .pop .pop-body{left:auto;right:0}
+table.sug{width:100%;min-width:900px;table-layout:fixed;border-collapse:collapse;font-size:var(--t-md)}
+table.sug th{font-size:var(--t-xs);color:var(--faint);text-transform:uppercase;letter-spacing:.05em;
+  font-weight:600;text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+table.sug td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:top;line-height:1.5}
+table.sug tr:last-child td{border-bottom:none}
+table.sug tbody tr:hover{background:var(--hover)}
+table.sug .tk{overflow-wrap:anywhere}
+/* the tip type as a pill, like the verdict pill on the rows above, but it is a sentence:
+   it wraps and keeps its case */
+table.sug .pill{white-space:normal;text-transform:none;letter-spacing:0;line-height:1.35;
+  display:inline-block;padding:4px 9px}
+.pill.a-try_concept,.pill.a-creative_approach,.pill.a-transfer_element,.pill.a-copy_variant{
+  background:var(--accent-soft);color:var(--accent)}
+table.sug .what{color:var(--text);overflow-wrap:anywhere}
+table.sug .why{color:var(--muted);overflow-wrap:anywhere}
+table.sug .pop{justify-content:flex-end}
+table.sug th,table.sug td{text-align:center;vertical-align:middle}
+table.sug .r,table.sug .ref,table.sug .rc{text-align:center}
+table.sug .what,table.sug .why,table.sug th:nth-child(2),table.sug th:nth-child(3){text-align:left}
+table.stt th:nth-child(4),table.stt th:nth-child(5){text-align:center}
+table.sug .pop{justify-content:center}
+table.sug .tk .pill{display:inline-block}
+.camps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0 0 22px}
+.camp{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 13px}
+.camp .cn{font-weight:600;font-size:var(--t-md);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;margin-bottom:6px}
+/* Stacked, one metric per line - label left, figure right. */
+.camp .cm{display:flex;flex-direction:column;gap:3px;font-size:var(--t-sm);color:var(--muted)}
+.camp .cm span{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.camp .cm i{font-style:normal;color:var(--faint)}
+.camp .cm b{color:var(--text);font-variant-numeric:tabular-nums}
+.camp .na{color:var(--bad)}
+.ca{font-size:var(--t-xs);color:var(--faint);text-transform:uppercase;letter-spacing:.04em;
+  margin-top:2px}
+a.out{color:inherit;text-decoration:none;border-bottom:1px solid transparent}
+a.out:hover{border-bottom-color:var(--accent-line)}
+a.out:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+.ext{font-size:10px;color:var(--faint);margin-left:4px;vertical-align:top}
+.was{font-size:var(--t-sm);color:var(--warn);margin-top:2px}
+{% endblock %}
+
+{% block h1 %}{{ client }}{% endblock %}
+
+{% block body %}
+{# Back to wherever you actually came from - the by-client view, the ad list, a
+   grouped board - captured server-side from the linking page. Same-origin only. #}
+<a class="back" href="{{ back }}">&larr; Back to Ads Mgmt</a>
+
+{% if note %}
+  <div class="banner caution"><span class="ico">&#9679;</span><div>{{ note }}</div></div>
+{% elif live and not live.ok %}
+  <div class="banner caution"><span class="ico">&#9679;</span>
+    <div><b>No live ad data.</b> {{ live.error }}</div></div>
+{% endif %}
+
+{% if live and live.ok %}
+{% set t = live.totals %}
+<div class="head">
+  <div class="acct">
+    <div class="nm">{{ live.account_name }}
+      {% if live.confidence == 'board_id' %}<span class="tag ok">matched by account number</span>
+      {% elif live.confidence == 'override' %}<span class="tag ok">hand-verified</span>
+      {% else %}<span class="tag warn">matched by name &mdash; unverified</span>{% endif %}
+    </div>
+    <div class="sub">{{ platform_short(live.platform) }} account {{ live.account_id }}
+      {%- if live.confidence not in ('board_id','override') %} &middot; check this is the right
+      account before acting on the numbers{% endif %}</div>
+  </div>
+  <div class="win" role="group" aria-label="Time window">
+    {# `back` rides along, or switching windows would forget where Back goes. #}
+    <a href="{{ url_for('ad_review', client=client, days=7, back=back) }}" class="{{ 'on' if days == 7 }}">7 days</a>
+    <a href="{{ url_for('ad_review', client=client, days=30, back=back) }}" class="{{ 'on' if days == 30 }}">30 days</a>
+  </div>
+</div>
+
+{# One sub-line only, under cost per lead: the board comparison is the one that
+   changes a decision. The unit glosses read as noise under every card. #}
+<div class="kpis">
+  <div class="kpi"><div class="k">Spend</div><div class="v">{{ t.spend | money0 }}</div></div>
+  <div class="kpi"><div class="k">Leads</div><div class="v">{{ t.leads or '&mdash;' | safe }}</div></div>
+  <div class="kpi"><div class="k">CPL</div><div class="v">{{ t.cpl | money }}</div>
+    {% if row and row.cpl %}<div class="n">board says {{ row.cpl | money }}</div>{% endif %}</div>
+  <div class="kpi"><div class="k">CPM</div><div class="v">{{ t.cpm | money }}</div></div>
+  <div class="kpi"><div class="k">Click-through</div>
+    <div class="v">{{ '%.2f'|format(t.ctr * 100) if t.ctr else '&mdash;' | safe }}%</div></div>
+  <div class="kpi"><div class="k">Opt-in</div>
+    <div class="v">{{ '%.1f'|format(t.opt_in * 100) if t.opt_in else '&mdash;' | safe }}%</div></div>
+</div>
+
+{% import "_adcells.html" as cells with context %}
+
+{%- if snap and snap.volume_state in ('met', 'missed') and snap.expected_leads is not none %}
+<div class="volline {{ 'short' if snap.volume_state == 'missed' }}">
+  <b>Leads: {{ snap.client_leads }} of {{ '%.1f' | format(snap.expected_leads) }} expected</b>
+  {%- if snap.volume_basis == 'period' %} so far this period ({{ snap.period_since }} to {{ snap.period_until }}, every ad
+  including paused; target {{ snap.lead_target }}/{{ snap.lead_period_days }}d)
+  {%- else %} over {{ days }} days (rate of {{ snap.lead_target }}/{{ snap.lead_period_days }}d){% endif %}
+  &mdash; {{ 'short' if snap.volume_state == 'missed' else 'met' }}.
+  {%- if snap.volume_state == 'missed' %} The shortfall is the client's; the ads below say what, if anything, each one can do about it.{% endif %}
+</div>
+{%- endif %}
+
+{% if live.spread and live.spread.n %}
+{# The names carry the unit, so the sub-lines don't have to. The ad-count note stays
+   on the median - it is the one figure whose meaning depends on how many ads fed it. #}
+<div class="ladder">
+  <div class="rung"><div class="t">Cheapest Ad CPL</div>
+    <div class="v">{{ live.spread.p10 | money }}</div></div>
+  <div class="arrow" aria-hidden="true">&rarr;</div>
+  <div class="rung"><div class="t">Median Ad CPL</div>
+    <div class="v">{{ live.spread.median | money }}</div>
+    <div class="c">across {{ live.spread.n }} ads with leads</div></div>
+  <div class="arrow" aria-hidden="true">&rarr;</div>
+  <div class="rung"><div class="t">Priciest Ad CPL</div>
+    <div class="v">{{ live.spread.p90 | money }}</div></div>
+</div>
+{% endif %}
+
+{% include "_status_section.html" %}
+
+{% set camps = live.campaigns() %}
+{% if camps | length > 1 %}
+{# Where the walkthrough starts: campaigns sorted by cost per lead, worst first.
+   The same creative runs across several audiences, so a bad number here is often a
+   targeting problem rather than a creative one - and the ad list below cannot show
+   that. #}
+<details class="sec">
+<summary><span class="st">Campaigns &mdash; worst cost per lead first</span><span class="sn">{{ camps | length }}</span></summary>
+<div class="camps">
+  {% for c in camps %}
+  <div class="camp">
+    <div class="cn" title="{{ c.name }}">{{ c.name }}</div>
+    <div class="cm">
+      <span><i>CPL</i><b>{{ c.cpl | money }}</b></span>
+      <span><i>Spend</i><b>{{ c.spend | money0 }}</b></span>
+      <span><i>Ads</i><b>{{ c.ads }}</b></span>
+      {%- if c.needs_action %}<span class="na"><i>To act on</i><b>{{ c.needs_action }}</b></span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+</details>
+{% endif %}
+
+{# The verdict tally opens the ad-by-ad section it counts, under its own heading. #}
+<details class="sec">
+<summary><span class="st">Ads Breakdown</span><span class="sn">{{ live.ads | length }}</span></summary>
+<div class="tally">
+  {% for label, n, action in live.counts() %}
+    <span class="chip a-{{ action }}"><b>{{ n }}</b> {{ label | lower }}</span>
+  {% endfor %}
+</div>
+
+{% set actionable = live.needs_action %}
+{% if actionable %}
+  {% set ns = namespace(last='') %}
+  {% for a in actionable %}
+    {% if a.label != ns.last %}
+      {% if not loop.first %}</ul></div>{% endif %}
+      {% set ns.last = a.label %}
+      <div class="grp"><h2>{{ a.label }}
+        {% if a.owner %}<span class="who">Assign to {{ a.owner }}</span>{% endif %}</h2>
+      <ul class="ads">
+    {% endif %}
+    <li>
+      <span class="pill a-{{ a.verdict.action.value }}">{{ a.label }}</span>
+      {%- if a.verdict.secondary %} <span class="pill a-{{ a.verdict.secondary.action.value }}" title="{{ a.verdict.secondary.reason }}">{{ action_label.get(a.verdict.secondary.action, a.verdict.secondary.action.value) }}</span>{% endif %}
+      <div class="adname">
+        {%- set u = ad_url(live.account_id, a.ad.id, live.platform, a.ad.campaign_id, a.ad.adset_id) %}
+        <div class="n">{% if u %}<a class="out" href="{{ u }}" target="_blank"
+          rel="noopener noreferrer" title="Open this ad in {{ platform_display(live.platform) }}">{{ a.ad.name }}<span class="ext" aria-hidden="true">&#8599;</span><span class="sr-only"> (opens {{ platform_display(live.platform) }})</span></a>{% else %}{{ a.ad.name }}{% endif %}</div>
+        {%- if a.ad.campaign_name %}<div class="ca">{{ a.ad.campaign_name }}{% if a.ad.adset_name %} &middot; {{ a.ad.adset_name }}{% endif %}</div>{% endif %}
+        {%- set x = a.verdict.evidence.get('explanation') if a.verdict.evidence else none %}
+        {%- if x %}<details class="xmore"><summary>{{ a.verdict.reason }}</summary>{{ cells.explain(x, {'label': action_label.get(a.verdict.secondary.action, a.verdict.secondary.action.value), 'reason': a.verdict.secondary.reason} if a.verdict.secondary else none, measurements=False) }}</details>
+        {%- else %}<div class="r">{{ a.verdict.reason }}</div>{% endif %}
+        {%- set was = prior.get(a.ad.id | string) %}
+        {%- if was and was.action != a.verdict.action.value %}
+        <div class="was">Last sweep said <b>{{ action_label.get(was.action, was.action) | lower }}</b>{% if was.at %}
+          on {{ was.at.strftime('%d %b') }}{% endif %}.</div>
+        {%- endif %}
+      </div>
+      <div class="nums">
+        <div><div class="k">Spend</div><div class="v">{{ a.ad.metrics.spend | money0 }}</div></div>
+        {# A real zero is the finding, not missing data. "or" treated 0 as absent and
+           rendered an em dash - hiding the exact ad this page exists to surface. #}
+        <div><div class="k">Leads</div><div class="v">{{ a.ad.metrics.leads if a.ad.metrics.leads is not none else '&mdash;' | safe }}</div></div>
+        <div><div class="k">CPL</div><div class="v">{{ a.ad.metrics.cpl | money }}</div></div>
+        <div><div class="k">CPM</div><div class="v">{{ a.ad.metrics.cpm | money }}</div></div>
+        <div><div class="k">CTR</div><div class="v">
+          {{ '%.2f'|format(a.ad.metrics.ctr * 100) ~ '%' if a.ad.metrics.ctr else '&mdash;' | safe }}</div></div>
+        {% if a.ad.frequency %}<div><div class="k">Freq</div>
+          <div class="v">{{ '%.1f'|format(a.ad.frequency) }}</div></div>{% endif %}
+      </div>
+    </li>
+  {% endfor %}
+  </ul></div>
+{% else %}
+  <div class="empty">Nothing needs a decision in this account right now.</div>
+{% endif %}
+</details>
+
+{% set sugg_csv = url_for('export_suggestions', client=client, days=days) if tips else none %}
+{% include "_suggestions.html" %}
+
+{# Every actionable verdict from EITHER engine (app/verdict_engine.ACTIONABLE_ALL, injected as
+   `actionable_actions`) - an ad told to fix its targeting or to check its delivery must not
+   also be listed as needing no action. #}
+{% set quiet = live.ads | rejectattr('verdict.action.value', 'in', actionable_actions) | rejectattr('verdict.secondary') | list %}
+{% if quiet %}
+<details class="quiet">
+  <summary>{{ quiet | length }} ad{{ 's' if quiet|length != 1 }} needing no action &mdash;
+    working, or not enough spend to judge</summary>
+  <ul class="ads" style="margin-top:8px">
+    {% for a in quiet %}
+    <li>
+      <span class="pill a-{{ a.verdict.action.value }}">{{ a.label }}</span>
+      <div class="adname"><div class="n">
+        {%- set u = ad_url(live.account_id, a.ad.id, live.platform, a.ad.campaign_id, a.ad.adset_id) %}
+        {%- if u %}<a class="out" href="{{ u }}" target="_blank" rel="noopener noreferrer"
+          title="Open this ad in {{ platform_display(live.platform) }}">{{ a.ad.name }}<span class="ext" aria-hidden="true">&#8599;</span><span class="sr-only"> (opens {{ platform_display(live.platform) }})</span></a>
+        {%- else %}{{ a.ad.name }}{% endif %}</div>
+        <div class="r">{{ a.verdict.reason }}</div></div>
+      {# The same metric set as the actionable rows - a quiet ad is still an ad. #}
+      <div class="nums">
+        <div><div class="k">Spend</div><div class="v">{{ a.ad.metrics.spend | money0 }}</div></div>
+        <div><div class="k">Leads</div><div class="v">{{ a.ad.metrics.leads if a.ad.metrics.leads is not none else '&mdash;' | safe }}</div></div>
+        <div><div class="k">CPL</div><div class="v">{{ a.ad.metrics.cpl | money }}</div></div>
+        <div><div class="k">CPM</div><div class="v">{{ a.ad.metrics.cpm | money }}</div></div>
+        <div><div class="k">CTR</div><div class="v">
+          {{ '%.2f'|format(a.ad.metrics.ctr * 100) ~ '%' if a.ad.metrics.ctr else '&mdash;' | safe }}</div></div>
+        {% if a.ad.frequency %}<div><div class="k">Freq</div>
+          <div class="v">{{ '%.1f'|format(a.ad.frequency) }}</div></div>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

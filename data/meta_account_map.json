@@ -1,0 +1,25 @@
+{
+  "_about": "Sample data. Client name to Meta ad account, for clients the automatic matcher cannot resolve alone.",
+  "verified_two_signals": {
+    "Air Rescue Pros": {
+      "account_id": "100000000000101",
+      "meta_name": "Air Rescue Pros - Sample"
+    },
+    "Nova Contractor": {
+      "account_id": "100000000000102",
+      "meta_name": "Nova Contractors - Dana"
+    }
+  },
+  "name_match_rivals_dormant": {
+    "Oakline Plumbing": {
+      "account_id": "100000000000103",
+      "meta_name": "Oakline Plumbing"
+    }
+  },
+  "probable": {
+    "Fox Cooling": {
+      "account_id": "100000000000104",
+      "meta_name": "Fox Cooling Co"
+    }
+  }
+}

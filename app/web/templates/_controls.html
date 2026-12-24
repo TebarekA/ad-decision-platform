@@ -1,0 +1,60 @@
+{# One control for what you are looking at, one for how far back. Nothing else.
+
+   "Breakdown" replaced both the Ads/Campaigns lens and the row of client tabs: they
+   were two controls answering one question, and ads, campaigns and the four client
+   roll-ups are all just different cuts of the same book. There is no nesting now -
+   every destination is one item in one list.
+
+   No JavaScript, and a <details> rather than :focus-within on a tabindex span. That
+   span never opened on iOS at all: Safari does not give focus to a non-form element
+   on tap, so :focus-within stayed false and every breakdown was unreachable on a
+   phone. <details> costs an outside-click close - you tap the button again - which is
+   the trade its sibling .filterbox already makes. #}
+
+<div class="ctrls">
+  <div class="ctrls-row">
+    {% set view_labels = {'ads': 'By ads', 'campaign': 'By campaigns', 'queue': 'By client',
+                          'platform': 'By service', 'manager': 'By ads manager',
+                          'csm': 'By client success', 'region': 'By region'} %}
+    <details class="viewby">
+      <summary class="vbtn" aria-haspopup="menu">
+        <span class="vl">Breakdown</span>
+        <span class="vv">{{ view_labels.get(view_key, 'By client') }}</span>
+        <span class="cv" aria-hidden="true">&#9662;</span>
+      </summary>
+      <div class="vmenu" role="menu">
+        {# Explicit order, not the dict's. The client list is the second thing anyone
+           wants after the ads, and it was third because "campaign" happened to be
+           declared before "queue". #}
+        {% set order = ['ads', 'queue', 'campaign', 'platform', 'manager', 'csm', 'region'] %}
+        {% for key in order if key in all_views %}
+        {% set spec = all_views[key] %}
+          {# Ads and campaigns exist only where we hold ad data. "By service" is
+             dropped inside a platform - you are already in one, so it would group
+             everything into a single group and read as a dead control. #}
+          {% if (key not in ('ads', 'campaign') or has_ads)
+                and not (key == 'platform' and active_platform) %}
+          {# On a platform that HAS ads, no `view` param means the ad list - so the
+             client view must name itself or the link goes where you already are. #}
+          <a role="menuitem"
+             href="{{ qs(view=(('queue' if has_ads else none) if key == 'queue' else key), page=None, bucket=None, sort=None, dir=None) }}"
+             class="{{ 'on' if key == view_key }}"
+             {% if key == view_key %}aria-current="true"{% endif %}>{{ view_labels.get(key, spec[0]) }}</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </details>
+
+    {% if windows and windows | length > 1 %}
+    {# Hard right. The window changes what every number on the page MEANS, so it sits
+       apart from the control that only changes how they are arranged. #}
+    <div class="seg right" role="group" aria-label="Trailing window">
+      {% for w in windows %}
+        <a href="{{ qs(window=(none if w == default_window else w), page=None) }}"
+           class="{{ 'on' if w == window }}"
+           {% if w == window %}aria-current="true"{% endif %}>{{ w }}d</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>

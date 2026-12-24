@@ -1,0 +1,707 @@
+{% extends "base.html" %}
+{% block title %}Ads &middot; AdPilot{% endblock %}
+{% block style %}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 13px;
+  display:flex;flex-direction:column}
+.stat .k{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:600}
+.stat .v{font-size:1.35rem;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin-top:auto;padding-top:2px}
+.stat .s{font-size:var(--t-sm);color:var(--muted)}
+.stat.lead{border-color:var(--accent-line)}
+
+
+
+/* --- campaign view --------------------------------------------------------- */
+.csort{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin:0 0 14px;font-size:var(--t-sm)}
+.csort .wl{color:var(--faint);text-transform:uppercase;letter-spacing:.06em;
+  font-size:var(--t-xs);font-weight:650;padding-right:8px}
+.csort a{text-decoration:none;color:var(--muted);padding:5px 11px;border-radius:8px;font-weight:500}
+.csort a:hover{background:var(--surface-2);color:var(--text)}
+.csort a.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.cgroups{display:flex;flex-direction:column;gap:8px}
+.cg{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  box-shadow:var(--shadow);overflow:hidden}
+.cg>summary{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:12px 14px;
+  cursor:pointer;list-style:none}
+.cg>summary::-webkit-details-marker{display:none}
+.cg>summary:hover{background:var(--hover)}
+.cg>summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.cgn{font-weight:650;font-size:var(--t-base);letter-spacing:-.01em}
+.cgm{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto;font-size:var(--t-sm);color:var(--muted)}
+.cgm span{display:flex;align-items:baseline;gap:5px}
+.cgm i{font-style:normal;color:var(--faint)}
+.cgm b{color:var(--text);font-variant-numeric:tabular-nums}
+.cgm .na{color:var(--bad)}
+.cads{list-style:none;margin:0;padding:0;border-top:1px solid var(--border)}
+.cads li{display:grid;grid-template-columns:auto minmax(180px,1fr) 90px 90px minmax(240px,2fr);
+  gap:12px;align-items:baseline;padding:9px 14px;border-bottom:1px solid var(--border)}
+.cads li:last-child{border-bottom:none}
+.cads li:hover{background:var(--hover)}
+.can{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.cacl{display:block;font-weight:400;font-size:var(--t-xs);color:var(--faint)}
+.canum{text-align:right;font-variant-numeric:tabular-nums}
+.cawhy{font-size:var(--t-sm);color:var(--muted)}
+@media(max-width:900px){
+  .cads li{grid-template-columns:1fr;gap:4px}
+  .canum{text-align:left}
+  .cgm{margin-left:0;width:100%}
+}
+
+.summary{font-size:var(--t-md);color:var(--muted);margin:0 0 14px}
+.summary b{color:var(--text);font-variant-numeric:tabular-nums}
+
+.buckets{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 14px;border-bottom:1px solid var(--border)}
+.buckets a{text-decoration:none;color:var(--muted);font-size:var(--t-md);font-weight:500;
+  padding:9px 14px;border-radius:9px 9px 0 0;border:1px solid transparent;border-bottom:none;
+  margin-bottom:-1px;white-space:nowrap;display:flex;align-items:baseline;gap:7px}
+.buckets a:hover{background:var(--surface-2);color:var(--text)}
+.buckets a.on{background:var(--surface);border-color:var(--border);color:var(--text);font-weight:600}
+.buckets .n{font-variant-numeric:tabular-nums;font-weight:700}
+.buckets .sp{font-size:var(--t-xs);color:var(--faint);font-variant-numeric:tabular-nums}
+
+/* filter controls are styled once, in base.html. */
+/* Only shown where the header row is hidden. */
+.mobile-sort{display:none}
+@media(max-width:720px){ .mobile-sort{display:block} }
+.filters select.always{display:block}
+
+.tablewrap{position:relative;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surface);box-shadow:var(--shadow);
+  overflow-x:auto;overflow-y:visible}
+table{border-collapse:collapse;width:100%;min-width:1460px;font-size:var(--t-md)}
+th.cmp,td.cmp{background:color-mix(in srgb,var(--surface-2) 60%,transparent);color:var(--muted)}
+th.ns,td.ns{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+/* Sanity-band chips. Muted on purpose: an annotation beside a verdict, not a second
+   verdict, and it must read as quieter than the label it sits next to. */
+td.ns .none{color:var(--faint)}
+td.ns .wide{color:var(--faint);font-size:11px;margin-left:2px;cursor:help}
+/* The ad is already past its North Star: a star, and both figures on hover. */
+/* A block inside a right-aligned cell, so the star sits centred under the header
+   rather than flush against the figures in the rows around it. */
+td.ns .star{display:flex;align-items:center;justify-content:center;color:var(--accent);cursor:help;font-size:14px;
+  line-height:1.25;margin:-9px -13px;padding:9px 13px}
+/* Two lines, both centred over the column. Right-aligned they read as one ragged
+   phrase rather than a label and its unit. */
+th.cmp{font-size:9.5px;line-height:1.25;text-align:center;white-space:normal}
+th.cmp .u{display:block;font-weight:500;color:var(--faint);text-transform:none;
+  letter-spacing:0;text-align:center}
+th,td{text-align:left;padding:9px 13px;line-height:1.35;border-bottom:1px solid var(--border);white-space:nowrap}
+th{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:600;
+   background:var(--surface-2);border-bottom:none;
+   box-shadow:inset 0 -1px 0 var(--border);padding:0}
+th a.sort{display:flex;align-items:center;gap:5px;padding:9px 13px;color:inherit;
+  text-decoration:none;font:inherit;white-space:nowrap}
+th.r a.sort{justify-content:flex-end}
+th a.sort:hover{color:var(--text);background:var(--hover)}
+th a.sort.on{color:var(--text)}
+th a.sort .ar{font-size:8px;line-height:1;opacity:.9}
+th a.sort:not(.on) .ar{display:none}
+td.r,th.r{text-align:right}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--hover)}
+.mono{font-variant-numeric:tabular-nums}
+
+/* The verdict is the first thing read, so it gets the colour and the left edge. */
+tbody td:first-child{box-shadow:inset 3px 0 0 transparent}
+tr.whyrow.a-cut td{box-shadow:inset 3px 0 0 var(--bad)}
+tr.whyrow.a-scale td{box-shadow:inset 3px 0 0 var(--good)}
+tr.whyrow.a-landing_page td{box-shadow:inset 3px 0 0 var(--warn)}
+tr.a-cut td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+tr.a-scale td:first-child{box-shadow:inset 3px 0 0 var(--good)}
+tr.a-landing_page td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+
+.adname{font-weight:600;max-width:290px;overflow:hidden;text-overflow:ellipsis}
+td.adnamec,th.adh{padding-left:18px}
+/* the client name truncates like the ad name; it had no rule and widened the whole table */
+.cl{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.tipc .tip-k{max-width:170px}
+.col-mgr{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.col-camp{max-width:190px;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.col-camp a{color:inherit;text-decoration:none;border-bottom:1px solid transparent}
+.col-camp a:hover{border-bottom-color:var(--accent-line)}
+/* The ad name opens the ad in Meta. The client name opens our own drill-down, so
+   the two destinations must not look identical - hence the outbound marker. */
+a.out{color:var(--text);text-decoration:none;border-bottom:1px solid transparent}
+a.out:hover{border-bottom-color:var(--accent-line)}
+a.out:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+.ext{font-size:10px;color:var(--faint);margin-left:4px;vertical-align:top}
+.cl a{color:var(--text);text-decoration:none;border-bottom:1px solid transparent}
+.cl a:hover{border-bottom-color:var(--accent-line)}
+/* Lower case and arrowed so it reads as routing - it names the ROLE the work goes
+   to, and in upper case beside a name column it looked like a person. */
+.who{font-size:11px;color:var(--faint);letter-spacing:.01em;margin-top:2px}
+/* Full table width, directly under its ad, hanging off the verdict's colour. */
+tr.whyrow td.why{color:var(--muted);font-size:var(--t-sm);white-space:normal;
+  padding:0 13px 10px 13px;border-bottom:1px solid var(--border);max-width:none}
+tbody tr.whyrow:hover td{background:var(--hover)}
+/* A hairline between rows. The reason used to be a row of its own directly under
+   each ad, so every ad's own border was suppressed to join the pair; with the
+   reason behind the eye there is nothing to join and the list read as one block. */
+tbody td{border-bottom:1px solid color-mix(in srgb,var(--border) 55%,transparent)}
+
+.pager{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}
+.pager .count{font-size:var(--t-sm);color:var(--muted);font-variant-numeric:tabular-nums}
+.pages{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.pages a,.pages span{min-width:34px;height:34px;padding:0 9px;border-radius:9px;display:inline-flex;
+  align-items:center;justify-content:center;font-size:var(--t-md);font-weight:500;
+  text-decoration:none;color:var(--muted);border:1px solid transparent;font-variant-numeric:tabular-nums}
+.pages a:hover{background:var(--surface-2);color:var(--text)}
+.pages a.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);font-weight:600}
+.pages .gap,.pages .off{color:var(--faint);min-width:20px;padding:0}
+.note{font-size:var(--t-sm);color:var(--faint);margin-top:10px}
+
+/* Hide the reason only in the 721-980px TABLE layout, where horizontal room is the
+   constraint. In the card layout below it comes back as the card's body text: a
+   verdict with no evidence is a verdict an ads manager will not act on, and phones
+   are where they triage. */
+@media(min-width:721px) and (max-width:980px){ .why{display:none} }
+@media(min-width:721px) and (max-width:1439px){ .col-mgr{display:none} }
+@media(min-width:721px) and (max-width:1279px){ .col-camp{display:none} }
+@media(max-width:720px){
+  /* the card layout has no cell padding to cancel: the star is a plain glyph again */
+  td.ns .star{display:inline;margin:0;padding:0;line-height:inherit}
+  .tablewrap{max-height:none;min-height:0;overflow:visible;border:none;background:none;box-shadow:none}
+  table{min-width:0;width:100%;display:block}
+  /* display:none, not clip. Visually-hidden headers keep their sort links focusable,
+     so a keyboard user tabbed through nine invisible controls before reaching a row -
+     144 of them on the grouped view. The caption and region label already name the
+     table, and .mobile-sort below is the reachable way to sort here. */
+  thead{display:none}
+  tbody,td{display:block;width:auto}
+  /* tr must be a flex container or the order:-1 below silently does nothing -
+     `order` only applies to flex and grid items. */
+  tr{display:flex;flex-direction:column}
+  tr{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    box-shadow:var(--shadow);padding:12px 14px;margin-bottom:10px}
+  tbody tr:hover td{background:transparent}
+  td{border-bottom:none;padding:2px 0;display:flex;justify-content:space-between;
+    gap:12px;align-items:baseline;white-space:normal}
+  tbody td:first-child,tr.a-cut td:first-child,tr.a-scale td:first-child,
+  tr.a-landing_page td:first-child{box-shadow:none}
+  tr.a-cut{border-left:3px solid var(--bad)}
+  tr.a-scale{border-left:3px solid var(--good)}
+  tr.a-landing_page,tr.a-check_comments{border-left:3px solid var(--warn)}
+  tr.a-new_creative,tr.a-rewrite,tr.a-soften{border-left:3px solid var(--accent-line)}
+  td::before{content:attr(data-l);color:var(--faint);font-size:var(--t-xs);text-transform:uppercase;
+    letter-spacing:.05em;font-weight:600;flex:none}
+  td.vdc{order:-1;justify-content:flex-start;padding-bottom:6px}
+  /* the reason, as the card's body */
+  /* The reason is its own <tr>, which would otherwise become its own CARD. Join the
+     pair: the ad row loses its bottom corners and margin, the reason row supplies
+     them, so an ad and its justification read as one thing. */
+  tr:not(.whyrow){margin-bottom:0;border-bottom:none;border-radius:12px 12px 0 0}
+  tr.whyrow{display:block;background:var(--surface);border:1px solid var(--border);
+    border-top:none;border-radius:0 0 12px 12px;box-shadow:var(--shadow);
+    padding:0 14px 12px;margin-bottom:10px}
+  tr.whyrow td{display:block;padding:0}
+  tr.whyrow td.why{display:block;color:var(--muted);border-bottom:none;padding:0}
+  tr.whyrow td.why::before{display:none}
+  tr.whyrow.a-cut td,tr.whyrow.a-scale td,tr.whyrow.a-landing_page td{box-shadow:none}
+  tr.whyrow.a-cut{border-left:3px solid var(--bad)}
+  tr.whyrow.a-scale{border-left:3px solid var(--good)}
+  tr.whyrow.a-landing_page,tr.whyrow.a-check_comments{border-left:3px solid var(--warn)}
+  tr.whyrow.a-new_creative,tr.whyrow.a-rewrite,tr.whyrow.a-soften{border-left:3px solid var(--accent-line)}
+  td.vdc::before,td.adnamec::before{display:none}
+  td.adnamec{font-size:15px;padding-bottom:4px;max-width:none}
+  .filters select,.filters input{flex:1 1 100%;max-width:none;font-size:16px}
+  tfoot.totals td{position:static;background:transparent;border-top:none;padding:2px 0}
+  tfoot.totals tr{background:var(--surface-2);border:1px solid var(--border);
+    border-radius:12px;padding:12px 14px}
+  tfoot.totals td[data-l=""],tbody td[data-l=""]{display:none}
+  tfoot.totals td .u{display:inline;text-transform:none;letter-spacing:0;margin-left:5px}
+  tfoot.totals td.lbl .u{display:block;margin-left:0}
+}
+/* The LLM column. One eye per row; hover or tap opens everything the model has said
+   about the ad, one block per category, only categories with an answer. The panel is
+   position:fixed so the table's own horizontal scroll cannot clip it. */
+.llmc{width:38px;text-align:center;white-space:nowrap}
+.stc{width:170px}
+th.llmc{font-size:var(--t-xs);color:var(--muted);letter-spacing:.04em}
+.eye{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;
+  border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--accent);
+  cursor:pointer;padding:0;vertical-align:middle}
+.eye:hover,.eye[aria-expanded="true"]{background:var(--accent-soft);border-color:transparent}
+.eye:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eye.dim{color:var(--faint);border-color:transparent;background:transparent;cursor:default}
+.llmp{position:fixed;z-index:60;background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;box-shadow:var(--shadow);padding:10px 12px;font-size:var(--t-sm);
+  text-align:left;line-height:1.4;max-height:70vh;overflow:auto;color:var(--text)}
+.llmp[hidden]{display:none}
+.llmt{font-weight:650;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.llms{padding:8px 0;border-top:1px solid var(--border)}
+.llmt+.llms{border-top:none}
+.llmh{display:flex;justify-content:space-between;gap:10px;font-size:var(--t-xs);
+  letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.llmm{text-transform:none;letter-spacing:0;color:var(--faint);white-space:nowrap}
+.llml{display:grid;grid-template-columns:84px 1fr;gap:8px;padding:2px 0}
+.llml.solo{grid-template-columns:1fr}
+.llml .k{color:var(--muted)}
+.llml .v{overflow-wrap:anywhere;white-space:pre-line}
+@media(max-width:720px){
+  .llmp{position:static;margin-top:6px;max-height:none;box-shadow:none}
+  .llmc{text-align:left;white-space:normal}
+  td.tipc .pop,td.warnc .pop,td.crc .pop{width:auto;justify-content:flex-end}
+  .tipc,.warnc,.crc{width:auto;max-width:none;text-align:left}
+}
+/* the three hover columns: short in the cell, the detail opens over the table */
+.tipc{width:190px;max-width:190px;text-align:center}
+.warnc{width:150px;max-width:150px;text-align:center}
+.crc{width:40px;text-align:center}
+.colpick-btn{position:absolute;top:5px;left:5px;z-index:5;width:22px;height:22px;border-radius:6px;
+  border:1px solid var(--border);background:var(--surface);color:var(--faint);cursor:pointer;font-size:12px;line-height:1;padding:0}
+.colpick-btn:hover,.colpick-btn.on{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.tablewrap thead th:first-child{padding-left:32px}
+.colpick{position:absolute;top:31px;left:5px;z-index:6;background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;box-shadow:var(--shadow);padding:10px 12px;min-width:230px;max-height:60vh;overflow:auto;text-align:left}
+.colpick .ph{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:600;margin-bottom:4px}
+.colpick label{display:flex;gap:8px;align-items:center;font-size:var(--t-sm);padding:3px 0;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text)}
+.colpick .acts{display:flex;gap:8px;margin-top:8px}
+.colpick button{font:inherit;font-size:var(--t-sm);padding:5px 12px;border-radius:8px;border:1px solid var(--control-border);background:var(--surface);color:var(--text);cursor:pointer}
+.colpick button.go{background:var(--accent);color:#fff;border-color:var(--accent)}
+{% endblock %}
+
+{% block h1 %}{{ platform_name or 'Ads' }}{% endblock %}
+
+
+{% block body %}
+{% import "_adcells.html" as cells with context %}
+{% set eye_svg %}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>{% endset %}
+
+{% if note %}
+  <div class="banner caution"><span class="ico">&#9679;</span><div>{{ note }}</div></div>
+{% endif %}
+
+{% include "_controls.html" %}
+
+
+<nav class="buckets" aria-label="What to work on">
+  {% for key, lbl, n, sp in counts %}
+    <a href="{{ qs(bucket=(none if key == 'todo' else key), page=None) }}"
+       class="{{ 'on' if key == bucket }}" {% if key == bucket %}aria-current="page"{% endif %}>
+      {{ lbl }} <span class="n">({{ n }})</span></a>
+  {% endfor %}
+</nav>
+
+{# Counted by VALUE, not key presence: an Apply with everything blank puts q=&am=&...
+   in the URL, and counting keys made that read as seven filters - and made Clear
+   filters "do nothing" because there was nothing to clear. #}
+{% set nfilters = (request.args.get('q'), request.args.get('am'), request.args.get('action'),
+                   request.args.get('owner'), request.args.get('campaign'),
+                   request.args.get('client'), request.args.get('min_spend'), request.args.get('tip'))
+                  | select | list | length %}
+<div class="fbar">
+<details class="filterbox">
+  <summary>Filters{% if nfilters %} <span class="fn">{{ nfilters }}</span>{% endif %}</summary>
+</details>
+<a class="csvbtn" href="{{ url_for('export_ads') }}{{ qs(page=None) }}" download>Download CSV</a>
+{# Always in the DOM: hidden until a filter is applied, or unhidden by the
+   input listener the moment a filter control is touched before Apply. #}
+<a class="clearall" {{ '' if nfilters else 'hidden' }} href="{{ qs(q=None, am=None, action=None, owner=None, campaign=None, client=None, min_spend=None, tip=None, page=None) }}">Clear filters</a>
+{# The panel is a SIBLING of the details (shown by [open] ~), so opening it
+   pushes the page down without widening the button row. #}
+<form class="filters" method="get" role="search" aria-label="Filter ads">
+  {% if active_platform %}<input type="hidden" name="platform" value="{{ active_platform }}">{% endif %}
+  {% if window and window != default_window %}<input type="hidden" name="window" value="{{ window }}">{% endif %}
+  {% if bucket != 'todo' %}<input type="hidden" name="bucket" value="{{ bucket }}">{% endif %}
+  {# The lens you are looking through, or Apply drops you back to the flat
+     list - the toggle worked and the first thing you did with it undid it. #}
+  <input type="hidden" name="view" value="{{ view_key }}">
+  <input type="search" name="q" value="{{ request.args.get('q','') }}"
+         aria-label="Search ads" placeholder="Search ads">
+  {% if facets.client %}
+  {# A picker, not a second search box. Typing still narrows it, and every client with
+     a live ad is in the list whether or not you can spell it. #}
+  <input type="search" name="client" list="adclients" value="{{ request.args.get('client','') }}"
+         aria-label="Client" placeholder="Client: any">
+  <datalist id="adclients">
+    {% for name in facets.client %}<option value="{{ name }}"></option>{% endfor %}
+  </datalist>
+  {% endif %}
+  {% if facets.am and is_admin %}
+  {# A text field with a datalist, not a <select>: the text you type stays visible in
+     the bar while the list narrows under it. #}
+  <input type="search" name="am" list="adams" value="{{ request.args.get('am','') }}"
+         aria-label="Ads manager" placeholder="Ads manager: any">
+  <datalist id="adams">{% for v in facets.am %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+  {% endif %}
+  {% if facets.action | length > 1 %}
+  <select name="action" aria-label="Verdict">
+    <option value="">Verdict: any</option>
+    {% for v in facets.action %}<option value="{{ v }}" {{ 'selected' if request.args.get('action') == v }}>{{ v | verdict }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {% if facets.campaign and facets.campaign | length > 1 %}
+  <input type="search" name="campaign" list="adcamps" value="{{ request.args.get('campaign','') }}"
+         aria-label="Campaign" placeholder="Campaign: any">
+  <datalist id="adcamps">{% for v in facets.campaign %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+  {% endif %}
+  {% if facets.owner %}
+  <select name="owner" aria-label="Whose job">
+    <option value="">Whose job: any</option>
+    {% for v in facets.owner %}<option value="{{ v }}" {{ 'selected' if request.args.get('owner') == v }}>{{ v }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  <select name="tip" aria-label="Suggestion">
+    <option value="">Suggestion: any</option>
+    {% for v, lbl in facets.tip %}<option value="{{ v }}" {{ 'selected' if request.args.get('tip') == v }}>{{ lbl }}</option>{% endfor %}
+  </select>
+  <input type="number" name="min_spend" min="0" step="50" placeholder="Min spend"
+         value="{{ request.args.get('min_spend','') }}" aria-label="Minimum spend">
+  {# On a phone the header row is display:none, so click-to-sort is unreachable.
+     These are the same controls in a form the card layout can use. #}
+  {% set sortmenu = campaign_sorts if groups is not none else sorts %}
+  {# On campaigns this IS the order control - the standalone strip is gone - so it
+     shows at every width. On the ad list the header row sorts, and this is the
+     phone-only fallback. #}
+  <select name="sort" aria-label="Sort by" class="mobile-sort{{ ' always' if groups is not none }}">
+    {% for key, spec in sortmenu.items() %}
+      <option value="{{ key }}" {{ 'selected' if key == sort_key }}>Sort:
+        {{- ' ' }}{{ campaign_sort_labels[key] if groups is not none else key | replace('_', ' ') }}</option>
+    {% endfor %}
+  </select>
+  <select name="dir" aria-label="Sort direction" class="mobile-sort{{ ' always' if groups is not none }}">
+    <option value="desc" {{ 'selected' if sort_dir == 'desc' }}>High to low</option>
+    <option value="asc" {{ 'selected' if sort_dir == 'asc' }}>Low to high</option>
+  </select>
+  <button type="submit">Apply</button>
+</form>
+</div>
+
+{% if rows or pg.total %}
+{# The same four numbers the summary sentence carried, as cards. A sentence made you
+   read it to find the one figure you wanted; the money and the count are what decide
+   whether a pile is worth opening, so they get to be the large type. #}
+<div class="cards">
+  <div class="crd lead"><div class="k">{{ bucket_label }}</div>
+    <div class="v">{{ totals.ads | num }}</div>
+    <div class="s">across {{ totals.clients }} client{{ '' if totals.clients == 1 else 's' }}</div></div>
+  <div class="crd"><div class="k">Spend behind them</div>
+    <div class="v">{{ totals.spend | money0 }}</div>
+    <div class="s">last {{ window }} days</div></div>
+  <div class="crd"><div class="k">CPL</div>
+    <div class="v">{{ totals.cpl | money }}</div>
+    <div class="s">{{ 'from ' ~ (totals.leads | num) ~ ' lead' ~ ('' if totals.leads == 1 else 's') if totals.leads else 'no leads in this pile' }}</div></div>
+  {% if groups is not none %}
+  <div class="crd"><div class="k">Campaigns</div>
+    <div class="v">{{ pg.total | num }}</div>
+    <div class="s">ranked by money at stake</div></div>
+  {% else %}
+  <div class="crd"><div class="k">Live ads in all</div>
+    <div class="v">{{ all_totals.ads | num }}</div>
+    <div class="s">{{ all_totals.spend | money0 }} across every pile</div></div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if groups is not none %}
+{% include "_campaigns.html" %}
+
+{% else %}
+
+{% macro sorth(label, key, cls="") %}
+  {% set active = (sort_key == key) %}
+  {% set nxt = (('asc' if sort_dir == 'desc' else 'desc') if active else sorts[key][1]) %}
+  {%- set help = colhelp(label) %}
+  <th scope="col" class="{{ cls }}"
+      {%- if help %} title="{{ help }}"{% endif %}
+      {%- if active %} aria-sort="{{ 'descending' if sort_dir == 'desc' else 'ascending' }}"{% endif %}>
+    <a class="sort{{ ' on' if active }}" href="{{ qs(sort=key, dir=nxt, page=None) }}"
+       {%- if help %} title="{{ help }}"{% endif %}>
+      {{ label }}{% if active %}<span class="ar" aria-hidden="true">{{ ('&#9660;' if sort_dir == 'desc' else '&#9650;') | safe }}</span>{% endif %}
+    </a>
+  </th>
+{% endmacro %}
+
+<div class="tablewrap frz" tabindex="0" role="region" aria-labelledby="ads-h">
+<h2 id="ads-h" class="sr-only">{{ bucket_label }}</h2>
+<button type="button" class="colpick-btn" id="colpick-btn" aria-label="Choose columns" title="Choose columns" aria-haspopup="true" aria-expanded="false">&#9776;</button>
+<div class="colpick" id="colpick" hidden role="dialog" aria-label="Choose columns"></div>
+<table id="adtbl">
+  <thead><tr>
+    {{ sorth('Verdict', 'urgency') }}
+    {% if status_on %}<th scope="col" class="stc" title="Pending, Done or Rejected, and whether the platform confirms it">Status</th>{% endif %}
+    {{ sorth('Ad', 'ad', 'adh') }}
+    {{ sorth('Client', 'client') }}
+    <th scope="col" class="tipc">Suggestions</th>
+    <th scope="col" class="warnc">Warnings</th>
+    {%- if platform_key == 'meta' %}<th scope="col" class="crc" title="Creative description">Creative</th>{% endif %}
+    {# A manager's board is all their own clients, so a column of their own name says
+       nothing - the column exists for the admin, who is comparing books. #}
+    {% if not is_manager %}{{ sorth('Manager', 'manager', 'col-mgr') }}{% endif %}
+    {{ sorth('Campaign', 'campaign', 'col-camp') }}
+    {{ sorth('Spend', 'spend', 'r') }}
+    {{ sorth('CPL', 'cpl', 'r') }}
+    {{ sorth('CPM', 'cpm', 'r') }}
+    <th scope="col" class="cmp" title="{{ colhelp('Account median', 'CPM') }}">Account median<span class="u">CPM</span></th>
+    {% if north_star %}<th scope="col" class="cmp ns" title="{{ colhelp('North Star', 'CPM') }}">North Star<span class="u">CPM</span></th>{% endif %}
+    {{ sorth('Click-thru', 'ctr', 'r') }}
+    <th scope="col" class="cmp" title="{{ colhelp('Account median', 'click-thru') }}">Account median<span class="u">click-thru</span></th>
+    {% if north_star %}<th scope="col" class="cmp ns" title="{{ colhelp('North Star', 'click-thru') }}">North Star<span class="u">click-thru</span></th>{% endif %}
+    {{ sorth('Opt-in', 'optin', 'r') }}
+    <th scope="col" class="cmp" title="{{ colhelp('Account median', 'opt-in') }}">Account median<span class="u">opt-in</span></th>
+    {{ sorth('Freq', 'freq', 'r') }}
+    {%- if platform_key == 'google_ads' %}
+    <th scope="col" class="r" title="{{ colhelp('Views + clicks rate') }}">Views + clicks<span class="u">rate</span></th>
+    {%- elif platform_key == 'tiktok' %}
+    {%- else %}
+    <th scope="col" class="r" title="{{ colhelp('All-clicks click-thru') }}">All-clicks<span class="u">click-thru</span></th>
+    <th scope="col" class="r" title="{{ colhelp('LP views') }}">LP views<span class="u">of clicks</span></th>
+    {%- endif %}
+    {%- if platform_key == 'meta' %}<th scope="col" class="llmc" title="Latest LLM analysis for the ad">LLM</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="a-{{ r.action }}">
+      <td class="vdc" data-l="Verdict">
+        {# Only the pill and its reason live here. The warning chips, the AI tip and
+           the creative description each have their own column (_adcells.html). #}
+        {{ cells.pill_hover(r) }}
+        {%- if r.owner %}<div class="who">Assign to {{ r.owner }}</div>{% endif %}</td>
+      {% if status_on %}<td class="stc" data-l="Status">{{ cells.status(r, request.full_path) }}</td>{% endif %}
+      <td class="adname adnamec" data-l="Ad" title="{{ r.ad_name }}">
+        {{ cells.adname(r.ad_id, r.ad_name, r.account_id, r.platform, r.campaign_id, r.adset_id) }}</td>
+      <td class="cl" data-l="Client">
+        <a href="{{ url_for('ad_review', client=r.client, days=window) }}"
+           title="Every ad for {{ r.client }}">{{ r.client }}</a></td>
+      <td class="tipc" data-l="Suggestions">{{ cells.ai_tip(r) }}</td>
+      <td class="warnc" data-l="{{ 'Warnings' if r.sanity_bad else '' }}">{{ cells.warnings(r) }}</td>
+      {%- if platform_key == 'meta' %}<td class="crc" data-l="Creative">{{ cells.creative(r) }}</td>{% endif %}
+      {# Who owns the client. Distinct from the routing label under the verdict, which
+         names the ROLE the work goes to - "Ads manager" there is a job, not a person. #}
+      {% if not is_manager %}<td class="muted col-mgr" data-l="Manager" title="{{ r.ads_manager or '' }}">
+        {%- if r.ads_manager %}{{ r.ads_manager }}{% else %}<span class="faint">&mdash;</span>{% endif %}</td>{% endif %}
+      {# The same creative is split-tested across several audiences, so the ad name
+         alone does not identify a row. This is what tells two identical names apart. #}
+      <td class="col-camp" data-l="Campaign" title="{{ r.campaign_name or '' }}">
+        {%- if r.campaign_name %}<a href="{{ qs(campaign=r.campaign_name, page=None) }}"
+          >{{ r.campaign_name }}</a>{% else %}<span class="faint">&mdash;</span>{% endif %}</td>
+      <td class="r mono" data-l="Spend">{{ r.spend | money0 }}</td>
+      <td class="r mono" data-l="CPL">{{ r.cpl | money }}</td>
+      <td class="r mono" data-l="CPM">{{ r.cpm | money }}</td>
+      <td class="r mono cmp" data-l="Account median CPM">{{ r.acct_cpm | money }}</td>
+      {% if north_star %}
+      {# The bucket median, with what it was taken over on hover. A number without its
+         sample size makes 400 comparable ads and 31 at the fourth widening read as the
+         same claim. #}
+      <td class="r mono cmp ns" data-l="North Star CPM"
+          {% if r.ns.note %}title="{{ r.ns.note }}"{% endif %}>
+        {% if r.ns.cpm_beats %}<span class="star" title="{{ r.ns.cpm_beats_note }}" aria-label="{{ r.ns.cpm_beats_note }}">&#9733;</span>
+        {% elif r.ns.cpm is not none %}{{ r.ns.cpm | money }}{% if r.ns.relaxed %}<span class="wide" title="{{ r.ns.note }}">~</span>{% endif %}
+        {% else %}<span class="none" title="No group of comparable ads was large enough to measure against.">&mdash;</span>{% endif %}
+      </td>{% endif %}
+      <td class="r mono" data-l="Click-thru">{{ r.ctr | pct }}</td>
+      <td class="r mono cmp" data-l="Account median click-thru">{{ r.acct_ctr | pct }}</td>
+      {% if north_star %}
+      <td class="r mono cmp ns" data-l="North Star click-thru"
+          {% if r.ns.note %}title="{{ r.ns.note }}"{% endif %}>
+        {% if r.ns.ctr_beats %}<span class="star" title="{{ r.ns.ctr_beats_note }}" aria-label="{{ r.ns.ctr_beats_note }}">&#9733;</span>
+        {% elif r.ns.ctr is not none %}{{ r.ns.ctr | pct }}
+        {% else %}<span class="none">&mdash;</span>{% endif %}
+      </td>{% endif %}
+      <td class="r mono" data-l="Opt-in">{{ r.opt_in | pct }}</td>
+      <td class="r mono cmp" data-l="Account median opt-in">{{ r.acct_optin | pct }}</td>
+      <td class="r mono" data-l="Freq"{% if platform_key == 'google_ads' %} title="The campaign's frequency; Google reports none per ad"{% endif %}>{{ '%.1f' | format(r.frequency) if r.frequency else '&mdash;' | safe }}</td>
+      {%- if platform_key == 'google_ads' %}
+      <td class="r mono" data-l="Views + clicks rate">{{ r.ctr_all | pct }}</td>
+      {%- elif platform_key == 'tiktok' %}
+      {%- else %}
+      <td class="r mono" data-l="All-clicks click-thru">{{ r.ctr_all | pct }}</td>
+      <td class="r mono" data-l="LP views">{{ r.lpv | pct }}</td>
+      {%- endif %}
+      {%- if platform_key == 'meta' %}
+      <td class="llmc" data-l="LLM">
+        {%- if r.llm %}
+        <button type="button" class="eye" aria-label="LLM analysis for this ad"
+                aria-haspopup="dialog" aria-expanded="false">{{ eye_svg }}</button>
+        <div class="llmp" role="dialog" aria-label="LLM analysis for {{ r.ad_name }}" hidden>
+          <div class="llmt">{{ r.ad_name }}</div>
+          {%- for sec in r.llm %}
+          <div class="llms">
+            <div class="llmh"><span>{{ sec.title }}</span>{% if sec.meta %}<span class="llmm">{{ sec.meta }}</span>{% endif %}</div>
+            {%- for k, v in sec.lines %}
+            <div class="llml{% if not k %} solo{% endif %}">{% if k %}<span class="k">{{ k }}</span>{% endif %}<span class="v">{{ v }}</span></div>
+            {%- endfor %}
+          </div>
+          {%- endfor %}
+        </div>
+        {%- else %}
+        <span class="eye dim" title="No LLM analysis for this ad yet" aria-hidden="true">{{ eye_svg }}</span>
+        {%- endif %}
+      </td>
+      {%- endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="18" class="faint" style="padding:22px 14px">
+      {%- set filtered = request.args.get('q') or request.args.get('am')
+            or request.args.get('action') or request.args.get('owner')
+            or request.args.get('campaign') or request.args.get('min_spend')
+            or request.args.get('tip') %}
+      {% if note %}{{ note }}
+      {% elif filtered %}Nothing matches those filters.
+        <a href="{{ qs(q=None, am=None, action=None, owner=None, campaign=None, min_spend=None, tip=None, page=None) }}">Clear them</a>.
+      {% else %}Nothing in this pile.
+        <a href="{{ qs(bucket=None, page=None) }}">Back to what needs a decision</a>.
+      {% endif %}
+    </td></tr>
+  {% endfor %}
+  </tbody>
+  {% if rows %}
+  {# Pinned to the bottom of the scroll box, so the totals stay put while the list
+     moves under them. Every rate here is derived from the SUMMED counts, never
+     averaged down the column - ads_view.totals() carries the reasoning. It totals
+     the whole filtered set rather than the visible page, and says so, because
+     "what am I looking at in all" is the question a footer is asked. #}
+  <tfoot class="totals">
+    <tr>
+      <td class="lbl" colspan="{{ 4 if status_on else 3 }}" data-l="Totals">Totals
+        <span class="u">{{ totals.ads | num }} ad{{ '' if totals.ads == 1 else 's' }} &middot; {{ totals.clients }} client{{ '' if totals.clients == 1 else 's' }}</span></td>
+      <td class="tipc" data-l=""></td><td class="warnc" data-l=""></td>{% if platform_key == 'meta' %}<td class="crc" data-l=""></td>{% endif %}
+      {% if not is_manager %}<td class="col-mgr" data-l=""></td>{% endif %}
+      <td class="col-camp" data-l=""></td>
+      <td class="r" data-l="Spend">{{ totals.spend | money0 }}</td>
+      <td class="r" data-l="CPL">{{ totals.cpl | money }}
+        <span class="u">blended</span></td>
+      <td class="r" data-l="CPM">{{ totals.cpm | money }}
+        <span class="u">blended</span></td>
+      <td class="r cmp" data-l=""></td>
+      <td class="r" data-l="Click-thru">{{ totals.ctr | pct }}
+        <span class="u">blended</span></td>
+      <td class="r cmp" data-l=""></td>
+      <td class="r" data-l="Opt-in">{{ totals.opt_in | pct }}
+        <span class="u">blended</span></td>
+      <td class="r cmp" data-l=""></td>
+      {# Frequency is impressions over reach and we hold no reach, so there is nothing
+         to sum. The median is the honest summary and is labelled as one. #}
+      <td class="r" data-l="Freq">{{ '%.1f' | format(totals.freq) if totals.freq else '&mdash;' | safe }}
+        <span class="u">median</span></td>
+      <td class="r" data-l=""></td>
+      <td class="r" data-l=""></td>
+      {% if platform_key == 'meta' %}<td class="llmc"></td>{% endif %}
+    </tr>
+  </tfoot>
+  {% endif %}
+</table>
+</div>
+
+{% endif %}
+
+{% if pg.total %}
+<nav class="pager" aria-label="Pages">
+  <span class="count">{{ pg.first_index }}&ndash;{{ pg.last_index }} of {{ pg.total }}</span>
+  {# Rows per page. Links rather than a select, so it needs no script and each size
+     is a real address you can bookmark. #}
+  <span class="perpage">Rows
+    {% for n in page_sizes %}<a href="{{ qs(per=(none if n == 50 else n), page=None) }}"
+       class="{{ 'on' if n == per }}">{{ n }}</a>{% endfor %}</span>
+  <div class="pages">
+    {% if pg.has_prev %}<a href="{{ qs(page=pg.page-1) }}" rel="prev">Prev</a>
+    {% else %}<span class="off">Prev</span>{% endif %}
+    {% for p in pg.window %}
+      {% if p is none %}<span class="gap">&hellip;</span>
+      {% elif p == pg.page %}<a class="on" href="{{ qs(page=p) }}" aria-current="page">{{ p }}</a>
+      {% else %}<a href="{{ qs(page=p) }}">{{ p }}</a>{% endif %}
+    {% endfor %}
+    {% if pg.has_next %}<a href="{{ qs(page=pg.page+1) }}" rel="next">Next</a>
+    {% else %}<span class="off">Next</span>{% endif %}
+  </div>
+</nav>
+{% endif %}
+
+
+{% endblock %}
+
+{% block script %}
+<script>
+// survives the conditional columns (Status, Manager, North Star) coming and going. Rows with
+// a spanning cell (the empty state, the totals) are left alone. The CSV is never affected.
+(function () {
+  var table = document.getElementById('adtbl'), btn = document.getElementById('colpick-btn'), box = document.getElementById('colpick');
+  if (!table || !btn || !box) return;
+  var KEY = 'adcols.hidden';
+  var ths = Array.prototype.slice.call(table.querySelectorAll('thead th'));
+  function labelOf(th) { return (th.textContent || '').replace(/[\u25B2\u25BC]/g, '').replace(/\s+/g, ' ').trim(); }
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } }
+  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+  function apply(hidden) {
+    var hide = ths.map(function (th) { return hidden.indexOf(labelOf(th)) >= 0; });
+    Array.prototype.forEach.call(table.querySelectorAll('tr'), function (tr) {
+      if (tr.querySelector('[colspan]')) return;
+      Array.prototype.forEach.call(tr.children, function (c, i) { c.hidden = !!hide[i]; });
+    });
+    btn.classList.toggle('on', hidden.length > 0);
+    btn.title = hidden.length ? 'Choose columns (' + hidden.length + ' hidden)' : 'Choose columns';
+  }
+  function render(hidden) {
+    box.innerHTML = '';
+    var h = document.createElement('div'); h.className = 'ph'; h.textContent = 'Columns'; box.appendChild(h);
+    ths.forEach(function (th) {
+      var l = labelOf(th); if (!l) return;
+      var lab = document.createElement('label'), cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.value = l; cb.checked = hidden.indexOf(l) < 0;
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(l)); box.appendChild(lab);
+    });
+    var acts = document.createElement('div'); acts.className = 'acts';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'go'; ok.textContent = 'Apply';
+    var rs = document.createElement('button'); rs.type = 'button'; rs.textContent = 'Reset';
+    acts.appendChild(ok); acts.appendChild(rs); box.appendChild(acts);
+    ok.addEventListener('click', function () {
+      var hid = [];
+      Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'), function (cb) { if (!cb.checked) hid.push(cb.value); });
+      save(hid); apply(hid); close();
+    });
+    rs.addEventListener('click', function () { save([]); apply([]); render([]); close(); });
+  }
+  function close() { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  var hidden = load(); apply(hidden); render(hidden);
+  btn.addEventListener('click', function (e) { e.stopPropagation(); box.hidden = !box.hidden; btn.setAttribute('aria-expanded', box.hidden ? 'false' : 'true'); });
+  document.addEventListener('click', function (e) { if (!box.hidden && !box.contains(e.target) && e.target !== btn) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+(function () {
+  var open = null, pinned = false;
+  function panelOf(b) { return b && b.nextElementSibling && b.nextElementSibling.classList.contains('llmp') ? b.nextElementSibling : null; }
+  function place(b, p) {
+    if (getComputedStyle(p).position !== 'fixed') return;
+    var r = b.getBoundingClientRect(), w = Math.min(360, window.innerWidth - 16);
+    p.style.width = w + 'px';
+    p.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+    p.style.top = (r.bottom + 6) + 'px';
+    var h = p.offsetHeight;
+    if (r.bottom + 6 + h > window.innerHeight - 8 && r.top - h - 6 > 8) p.style.top = (r.top - h - 6) + 'px';
+  }
+  function hide() {
+    if (!open) return;
+    open.hidden = true;
+    var b = open.previousElementSibling; if (b) b.setAttribute('aria-expanded', 'false');
+    open = null; pinned = false;
+  }
+  function show(b, pin) {
+    var p = panelOf(b); if (!p) return;
+    if (open && open !== p) hide();
+    p.hidden = false; place(b, p);
+    b.setAttribute('aria-expanded', 'true');
+    open = p; pinned = pinned || !!pin;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button.eye');
+    if (b) { e.preventDefault(); if (open === panelOf(b) && pinned) hide(); else show(b, true); return; }
+    if (open && !e.target.closest('.llmp')) hide();
+  });
+  if (window.matchMedia && window.matchMedia('(hover:hover)').matches) {
+    document.addEventListener('mouseover', function (e) {
+      var b = e.target.closest('button.eye');
+      if (b && open !== panelOf(b)) show(b, false);
+    });
+    document.addEventListener('mouseout', function (e) {
+      if (!open || pinned) return;
+      var from = e.target.closest('button.eye, .llmp'); if (!from) return;
+      var to = e.relatedTarget;
+      if (to && to.closest && to.closest('button.eye, .llmp')) return;
+      hide();
+    });
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+  window.addEventListener('scroll', function () { if (open) { var b = open.previousElementSibling; if (b) place(b, open); } }, { passive: true });
+})();
+</script>
+{% endblock %}

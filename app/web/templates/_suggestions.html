@@ -1,0 +1,84 @@
+{% if tips %}
+{% set collapsed = collapsed if collapsed is defined else true %}
+<details class="sec" {{ '' if collapsed else 'open' }}>
+<summary><span class="st">Suggested New Ads and Changes</span>
+  {%- if sugg_csv is defined and sugg_csv %}
+  <a class="secsv" href="{{ sugg_csv }}" download onclick="event.preventDefault();event.stopPropagation();window.location.href=this.href">Download CSV</a>
+  {%- endif %}
+  <span class="sn">{{ tips | map(attribute='entries') | map('length') | sum }}</span></summary>
+<div class="sugs">
+{% for g in tips %}
+<div class="sugwrap frz">
+<table class="sug">
+  {%- set with_status = flag('ENABLE_SUGGESTION_STATUS') %}
+  <colgroup>
+    <col style="width:{{ '23%' if with_status else '25%' }}">
+    <col style="width:{{ '38%' if with_status else '43%' }}">
+    <col style="width:{{ '21%' if with_status else '23%' }}">
+    {%- if with_status %}<col style="width:10%">{% endif %}
+    <col style="width:{{ '8%' if with_status else '9%' }}">
+  </colgroup>
+  <thead><tr>
+    <th scope="col">Suggestions</th>
+    <th scope="col">{{ g.what_header }}</th>
+    <th scope="col">Why?</th>
+    {% if flag('ENABLE_SUGGESTION_STATUS') %}<th scope="col" class="sst">Status</th>{% endif %}
+    <th scope="col" class="r">Applies to</th>
+  </tr></thead>
+  <tbody>
+  {% for t in g.entries %}
+  <tr>
+    <td class="tk"><span class="pill a-{{ g.key }}">{{ g.title }}</span>
+      {%- set refs = t.refs or ([{'ad': t.ref_ad, 'campaign': ''}] if t.ref_ad else []) %}
+      {%- if refs %}{% set r = refs[0] %}{% set rp = r.platform if r.platform is defined else (ad.platform if (ad is defined and ad) else (live.platform if (live is defined and live) else none)) %}{% set mu = ad_url(r.account_id, r.id, rp, r.campaign_id if r.campaign_id is defined else none, r.adset_id if r.adset_id is defined else none) if (r.account_id and r.id) else none %}
+      <div class="refblk">
+        <div class="refh">Referenced ad</div>
+        <div class="rfa">{% if mu %}<a class="out" href="{{ mu }}" target="_blank" rel="noopener noreferrer" title="Open the winning ad in {{ platform_display(rp) }}">{{ r.ad }}<span class="ext" aria-hidden="true">&#8599;</span></a>{% else %}{{ r.ad }}{% endif %}</div>
+        <div class="rfc">{{ r.campaign or '&mdash;' | safe }}</div>
+        <div class="refh rfch">Reference client</div>
+        <div class="rfcl">{{ t.ref_client or '&mdash;' | safe }}</div>
+        {%- if flag('ENABLE_CREATIVE_PREVIEW') and r.id %}<a class="thumbwrap" href="{{ url_for('creative_full', ad_id=r.id) }}" data-name="{{ r.ad }}" title="Click to see the creative large"><img class="thumb" src="{{ url_for('creative_thumb', ad_id=r.id) }}" alt="" loading="lazy" onerror="this.parentNode.style.display='none'"></a>{% endif %}
+      </div>
+      {%- endif %}
+    </td>
+    <td class="what">
+      {%- for blk in t.final %}<div class="fs">{{ blk.t }}</div>{% endfor %}
+      {%- if t.exact %}<div class="fs exact"><span class="xl">Exact Edit:</span> {{ t.exact }}</div>{% endif %}
+      {%- if t.since %}<div class="since">Since {{ t.since }}</div>{% endif %}
+      {%- if t.what %}<details class="more"><summary>More details</summary><div class="md">
+      {%- for blk in t.what %}
+      {%- if blk.h %}<div class="wh">{{ blk.h }}</div>
+      {%- elif blk.t %}<div>{{ blk.t }}</div>
+      {%- elif blk.sp %}<div class="wsp"></div>
+      {%- elif blk.hr %}<div class="wrule"></div>
+      {%- elif blk.b %}<ul class="wl">{% for x in blk.b %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+      {%- endfor %}</div></details>{% endif %}</td>
+    <td class="why">{% if t.why_lines %}<ul class="wl">{% for w in t.why_lines %}<li>{{ w }}</li>{% endfor %}</ul>{% else %}<span class="faint">&mdash;</span>{% endif %}</td>
+    {% if flag('ENABLE_SUGGESTION_STATUS') %}<td class="sst">{% if t.sstatus %}
+      {%- set st = t.sstatus.status or 'pending' %}
+      <form class="stf ssf st-{{ st }}" method="post" action="{{ url_for('set_suggestion_status') }}" data-prev="{{ st }}">
+        <input type="hidden" name="client_key" value="{{ t.sstatus.client_key }}"><input type="hidden" name="identity" value="{{ t.identity }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+        <input type="hidden" name="reason" value=""><input type="hidden" name="note" value="">
+        <span class="strow">
+          <select name="status" class="stsel" aria-label="Status of this suggestion">{% for k, lbl in sstatuses() %}<option value="{{ k }}" {{ 'selected' if st == k }}>{{ lbl }}</option>{% endfor %}</select>
+          <span class="stact" hidden><button type="submit" class="stok" title="Save" aria-label="Save">&#10003;</button><button type="button" class="stno" title="Cancel" aria-label="Cancel">&#10005;</button></span>
+        </span>
+        {%- if st == 'rejected' and t.sstatus.reject_reason %}<span class="stq" title="{{ t.sstatus.reject_note or '' }}">{% for k, lbl in sreasons() if k == t.sstatus.reject_reason %}{{ lbl }}{% endfor %}</span>{% endif %}
+        {%- if t.sstatus.status_by %}<span class="ssby faint">{{ t.sstatus.status_by }}{% if t.sstatus.status_at %} &middot; {{ t.sstatus.status_at[:10] }}{% endif %}</span>{% endif %}
+      </form>
+    {% else %}<span class="faint">&mdash;</span>{% endif %}</td>{% endif %}
+    <td class="r">
+      <span class="pop" tabindex="0" aria-label="Applies to {{ t.ads | length }} ad{{ '' if t.ads | length == 1 else 's' }}">
+        <span class="tip-k">{{ t.ads | length }} ad{{ '' if t.ads | length == 1 else 's' }}</span>
+        <span class="pop-body" role="tooltip"><div class="ph">Applies to</div><p>{% for n in t.ads %}{{ n }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p></span>
+      </span>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endfor %}
+</div>
+</details>
+{% endif %}

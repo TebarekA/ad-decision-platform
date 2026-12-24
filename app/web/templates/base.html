@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}AdPilot{% endblock %}</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --t-xs:11px; --t-sm:12.5px; --t-md:13.5px; --t-base:15px; --t-lg:20px; --t-xl:26px;
+  --bg:#f5f6f7; --surface:#ffffff; --surface-2:#eef0f2; --border:#dfe2e6;
+  --text:#0d0f12; --muted:#565c64; --faint:#666d75;
+  --control-border:#7c838c;
+  --accent:#14171c; --accent-soft:#e8eaee; --accent-line:#b3bac3; --focus:#14171c;
+  --good:#1c6b3c; --good-bg:#e6f2ea; --warn:#7d5300; --warn-bg:#fbf0da;
+  --bad:#a32218; --bad-bg:#fbe9e7;
+  --hover:#f1f3f5;
+  --shadow:0 1px 2px rgba(13,15,18,.05),0 8px 24px -14px rgba(13,15,18,.16);
+  --radius:12px;
+  --side:236px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181d; --surface:#1c2026; --surface-2:#252a31; --border:#3c434d;
+    --text:#e9ecf0; --muted:#9aa2ac; --faint:#8d959f;
+    --control-border:#6b737d;
+    --accent:#e9ecf0; --accent-soft:#2a3039; --accent-line:#3b434d; --focus:#e9ecf0;
+    --good:#6fcf97; --good-bg:#14261b; --warn:#e0b25c; --warn-bg:#2a2213;
+    --bad:#f28b82; --bad-bg:#2c1a18;
+    --hover:#272d35;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14181d; --surface:#1c2026; --surface-2:#252a31; --border:#3c434d;
+  --text:#e9ecf0; --muted:#9aa2ac; --faint:#8d959f;
+  --control-border:#6b737d;
+  --accent:#e9ecf0; --accent-soft:#2a3039; --accent-line:#3b434d; --focus:#e9ecf0;
+  --good:#6fcf97; --good-bg:#14261b; --warn:#e0b25c; --warn-bg:#2a2213;
+  --bad:#f28b82; --bad-bg:#2c1a18;
+  --hover:#272d35;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7);
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{scroll-padding-top:90px}
+body{
+  background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased;
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:var(--t-base); line-height:1.55;
+}
+a{color:var(--accent)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0}
+.skip{position:absolute;left:-9999px;top:0;z-index:40;background:var(--surface);
+  color:var(--text);padding:10px 14px;border-radius:0 0 9px 0;border:1px solid var(--border)}
+.skip:focus{left:0}
+
+/* ---- shell ---------------------------------------------------------- */
+/* No min-height. The shell used to be a full viewport tall whatever it held, so a
+   short board scrolled into a screen of nothing. The rail sets its own height. */
+.shell{display:flex;align-items:flex-start}
+.side{
+  width:var(--side);flex:none;background:var(--surface);border-right:1px solid var(--border);
+  position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;
+  padding:16px 12px;display:flex;flex-direction:column;gap:20px;
+}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:-.015em;
+  text-decoration:none;color:var(--text);padding:4px 8px;font-size:16px}
+.mark{flex:none;color:var(--text);display:block}
+.navsec h2{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.07em;
+  color:var(--faint);font-weight:650;margin:0 0 6px;padding:0 8px;line-height:1.4}
+.navsec + .navsec{margin-top:16px}
+.navsec ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+/* collapsible group */
+.navgrp summary{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:8px;
+  cursor:pointer;color:var(--text);font-size:var(--t-md);font-weight:600;
+  list-style:none;user-select:none}
+.navgrp summary::-webkit-details-marker{display:none}
+.navgrp summary:hover{background:var(--surface-2)}
+.navgrp summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.chev{flex:none;width:0;height:0;border-left:5px solid currentColor;
+  border-top:4px solid transparent;border-bottom:4px solid transparent;
+  transition:transform .12s ease;opacity:.65}
+.navgrp[open] > summary .chev{transform:rotate(90deg) translateX(1px)}
+.navgrp ul{margin:2px 0 4px;padding-left:11px;border-left:1px solid var(--border)}
+.navgrp + .navgrp{margin-top:2px}
+.navsec a{display:block;padding:7px 10px;border-radius:8px;text-decoration:none;
+  color:var(--muted);font-size:var(--t-md);font-weight:500}
+.navsec a:hover{background:var(--surface-2);color:var(--text)}
+.navsec a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+/* No rule between the nav and the foot: the rail is one column, and the divider read
+   as a broken border. The first foot block carries margin-top:auto so everything
+   below it sits at the bottom of the rail. */
+.railfoot{margin-top:auto;display:flex;flex-direction:column;gap:12px}
+.sidefoot{padding:0 8px;color:var(--faint);font-size:var(--t-sm);line-height:1.5}
+/* Who is signed in, at the very bottom: the name, and Sign out directly under it. */
+.whoami{display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  font-size:var(--t-sm);color:var(--muted)}
+.whoami .nm{font-weight:600;color:var(--text)}
+.whoami form{margin:0}
+.whoami button{font:inherit;color:var(--muted);background:none;border:0;padding:0;
+  cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.whoami button:hover{color:var(--text)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+
+/* ---- page header ---------------------------------------------------- */
+.topbar{
+  position:sticky;top:0;z-index:20;background:var(--bg);
+  border-bottom:1px solid var(--border);padding:14px 26px;
+  display:flex;align-items:flex-start;gap:24px;flex-wrap:wrap;
+}
+.topbar h1{font-size:var(--t-xl);line-height:1.2;letter-spacing:-.02em;margin:0;font-weight:700}
+.theme{display:inline-flex;gap:2px;margin-left:auto;align-self:center;border:1px solid var(--border);border-radius:9px;padding:2px;background:var(--surface)}
+.engine + .theme{margin-left:10px}     /* the theme sits right of the verdict switch when there is one */
+.theme button{border:0;background:none;color:var(--muted);font:inherit;font-size:var(--t-xs);padding:4px 9px;border-radius:7px;cursor:pointer}
+.theme button:hover{color:var(--text)}
+.theme button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.engine{margin-left:auto}              /* first of the right-hand groups: it takes the free space */
+.engine .ek{color:var(--faint);font-size:var(--t-xs);padding:4px 4px 4px 8px;align-self:center}
+.engine a.tl{text-decoration:none;color:var(--accent);padding:4px 8px}
+.engine a.tl:hover{text-decoration:underline}
+.engine button.on.v2{background:var(--warn-bg);color:var(--warn)}
+.topbar .sub{margin:3px 0 0;color:var(--muted);font-size:var(--t-md);max-width:62ch}
+/* A page that has nothing useful to say under its title says nothing, rather than
+   reserving a line of whitespace for a sentence that was removed. */
+.topbar .sub:empty{display:none}
+.topbar .tt{min-width:220px}
+.lastup{margin-left:12px;text-align:right;line-height:1.3}   /* the far right, after the switches */
+.lastup .k{display:block;font-size:var(--t-xs);text-transform:uppercase;
+  letter-spacing:.06em;color:var(--faint);font-weight:650}
+.lastup b{font-size:var(--t-md);font-weight:650;color:var(--text);
+  font-variant-numeric:tabular-nums;white-space:nowrap;display:block}
+.chlink{display:inline-block;margin-top:5px;font-size:var(--t-sm);color:var(--accent);
+  text-decoration:none;padding:4px 10px;border-radius:8px;border:1px solid var(--accent-line);
+  background:var(--accent-soft);white-space:nowrap}
+.chlink:hover{background:var(--surface-2)}
+@media(max-width:720px){ .lastup{margin-left:0;text-align:left} }
+.wrap{padding:22px 26px 26px;max-width:1560px;width:100%}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h2{font-size:var(--t-lg);line-height:1.25;letter-spacing:-.012em;margin:26px 0 12px;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.banner{display:flex;gap:11px;align-items:flex-start;padding:10px 14px;border-radius:10px;
+  border:1px solid var(--accent-line);background:var(--accent-soft);
+  font-size:var(--t-md);color:var(--text);margin-bottom:16px}
+.banner.caution{border-color:var(--warn);background:var(--warn-bg)}
+.banner b{font-weight:600}
+.banner .ico{flex:none;margin-top:2px}
+.muted{color:var(--muted)}
+.faint{color:var(--faint)}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--border);
+  color:var(--faint);font-size:var(--t-sm)}
+
+/* ---- page controls: lens + window, then View by ---------------------------
+   Shared by the ad list and every client roll-up. Lives here rather than in each
+   page block so the two can never drift into different spacing or order. */
+.ctrls{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}
+.ctrls-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;
+  background:var(--surface-2);border:1px solid var(--border)}
+.seg.right{margin-left:auto}
+.perpage{display:inline-flex;align-items:center;gap:3px;font-size:var(--t-sm);color:var(--faint)}
+.perpage a{text-decoration:none;color:var(--muted);padding:3px 8px;border-radius:7px;
+  font-variant-numeric:tabular-nums}
+.perpage a:hover{background:var(--surface-2);color:var(--text)}
+.perpage a.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+.allplat{font-size:var(--t-sm);color:var(--muted);text-decoration:none;
+  padding:6px 10px;border-radius:8px}
+.allplat:hover{background:var(--surface-2);color:var(--text)}
+.seg a{text-decoration:none;color:var(--muted);font-size:var(--t-md);font-weight:550;
+  padding:6px 14px;border-radius:7px;line-height:1.3;white-space:nowrap}
+.seg a:hover{color:var(--text);background:var(--surface)}
+.seg a.on{background:var(--surface);color:var(--text);font-weight:650;box-shadow:var(--shadow)}
+
+/* A <details> dropdown, so the five roll-ups cost one line instead of a tab row and
+   the page keeps its zero-JavaScript rule. */
+.viewby{position:relative}
+.vbtn{display:inline-flex;align-items:center;gap:9px;cursor:pointer;
+  padding:7px 13px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface);box-shadow:var(--shadow);font-size:var(--t-md);user-select:none}
+.vbtn:hover{background:var(--surface-2)}
+.viewby .vl{color:var(--faint);text-transform:uppercase;letter-spacing:.06em;
+  font-size:var(--t-xs);font-weight:650}
+.viewby .vv{font-weight:650;color:var(--text)}
+.viewby .cv{color:var(--muted);font-size:11px}
+.vmenu{display:none;position:absolute;z-index:40;top:calc(100% + 5px);left:0;min-width:210px;
+  flex-direction:column;padding:5px;border-radius:11px;
+  border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow)}
+/* Driven by [open], not :focus-within. iOS Safari does not focus a non-form element
+   on tap, so the focus-within version could not be opened on a phone at all. */
+.vbtn::-webkit-details-marker{display:none}
+.vbtn{list-style:none}
+.viewby[open] .vmenu{display:flex}
+.viewby[open] .cv{transform:rotate(180deg)}
+.vmenu a{text-decoration:none;color:var(--text);font-size:var(--t-md);
+  padding:8px 11px;border-radius:8px;white-space:nowrap}
+.vmenu a:hover{background:var(--surface-2)}
+.vmenu a.on{background:var(--accent-soft);color:var(--accent);font-weight:650}
+
+/* ---- summary cards -------------------------------------------------------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 16px}
+.crd{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:13px 15px;display:flex;flex-direction:column;gap:2px}
+.crd .k{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;
+  color:var(--faint);font-weight:650}
+.crd .v{font-size:1.5rem;line-height:1.12;font-weight:700;letter-spacing:-.022em;
+  margin-top:auto;padding-top:4px;font-variant-numeric:tabular-nums}
+.crd .s{font-size:var(--t-sm);color:var(--muted)}
+.crd.lead{border-color:var(--accent-line)}
+.crd.alert .v{color:var(--bad)}
+.crd .v .vk{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;
+  color:var(--faint);font-weight:650;vertical-align:middle;margin-right:5px}
+/* The two-by-two metric grid under a card's headline value. */
+.crd .mg{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;font-size:var(--t-sm);
+  color:var(--muted);font-variant-numeric:tabular-nums;margin-top:5px}
+
+/* ---- filters behind one control -------------------------------------------
+   The button and the Clear-filters link sit on one row (.fbar), the link OUTSIDE the
+   <details>: inside it, the link only existed while the panel was open, and clearing
+   is exactly the thing you want when the panel is shut and you cannot remember what
+   is still set. */
+.fbar{display:flex;align-items:flex-start;gap:9px;margin:0 0 14px;flex-wrap:wrap}
+.filterbox{margin:0}
+.clearall{font-size:var(--t-sm);color:var(--muted);text-decoration:none;
+  padding:7px 11px;border-radius:10px;border:1px solid var(--border);background:var(--surface)}
+.clearall:hover{background:var(--surface-2);color:var(--text)}
+/* One set of control styles for every filter form - the change history rendered
+   bare browser defaults because these lived in each page's own style block. */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.filters input[type=search],.filters select,.filters input[type=number],.filters input[type=date]{
+  font:inherit;font-size:var(--t-md);padding:7px 10px;border-radius:9px;
+  border:1px solid var(--control-border);background:var(--surface);color:var(--text);max-width:100%}
+.filters input[type=search]{min-width:200px;flex:1 1 200px}
+.filters select{max-width:180px}
+.filters input[type=number]{width:120px}
+.filters button{font:inherit;font-size:var(--t-md);font-weight:600;padding:7px 14px;border-radius:9px;
+  border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent);cursor:pointer}
+.filters button:hover{background:var(--surface-2)}
+.filterbox > summary{display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+  list-style:none;padding:7px 13px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface);box-shadow:var(--shadow);font-size:var(--t-md);font-weight:550}
+.filterbox > summary::-webkit-details-marker{display:none}
+.filterbox > summary:hover{background:var(--surface-2)}
+.filterbox > summary .fn{background:var(--accent-soft);color:var(--accent);
+  border-radius:999px;padding:1px 8px;font-size:var(--t-xs);font-weight:700}
+.filterbox[open] > summary{background:var(--surface-2)}
+.fbar .csvbtn{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow);font-size:var(--t-md);font-weight:550;
+  color:inherit;text-decoration:none}
+.fbar .csvbtn:hover{background:var(--surface-2)}
+/* the same download inside a section bar, right of the title, before the count */
+details.sec>summary .secsv{margin-left:auto;font-size:var(--t-sm);font-weight:600;color:var(--accent);text-decoration:none;
+  border:1px solid var(--accent-line);border-radius:999px;padding:2px 10px;background:var(--surface)}
+details.sec>summary .secsv:hover{background:var(--accent-soft)}
+details.sec>summary .secsv+.sn{margin-left:0}
+/* The panel is a SIBLING of the <details>, not its child, shown by the sibling
+   combinator when the details is open. Both earlier shapes failed one requirement
+   each: in-flow INSIDE the details, the open panel became the details' width and the
+   flex row shoved Clear filters to the far edge; absolutely positioned, it stopped
+   pushing the page down and covered the cards like a window. As a full-row sibling
+   it pushes everything below it down AND the button row never changes width. */
+.fbar > .filters{display:none;flex:1 1 100%;margin:0;padding:13px;
+  border:1px solid var(--border);border-radius:10px;background:var(--surface);
+  box-shadow:var(--shadow)}
+.fbar > .filterbox[open] ~ .filters{display:flex}
+
+/* ---- the totals row, pinned to the bottom of its own table ----------------
+   sticky on the CELLS, not on <tfoot>: Safari has never positioned a sticky
+   table-footer-group, and the failure is silent - the row simply scrolls away. */
+tfoot.totals td{position:sticky;bottom:0;z-index:6;background:var(--surface-2);
+  border-top:2px solid var(--border);font-weight:650;padding:10px 13px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+  /* An opaque box-shadow ring, because a sticky cell with a transparent-ish
+     background lets the scrolling rows show straight through it. */
+  box-shadow:0 0 0 100vmax var(--surface-2) inset, 0 -6px 10px -8px rgba(0,0,0,.28)}
+tfoot.totals td.r{text-align:right}
+tfoot.totals td.lbl{font-weight:700;text-align:left;white-space:nowrap}
+tfoot.totals td .u{display:block;font-size:var(--t-xs);font-weight:500;color:var(--faint);
+  text-transform:uppercase;letter-spacing:.05em}
+
+/* ---- the justification popup ----------------------------------------------
+   The reason used to be a full-width row under every ad, which doubled the height of
+   the list. It is the trust surface, so it does not get deleted - it opens when the
+   verdict pill itself is hovered or focused. */
+.just{position:relative;display:inline-flex;vertical-align:middle;margin-left:6px}
+.just.vpill{margin-left:0;flex-direction:column;align-items:flex-start;cursor:help;outline:none;max-width:100%}
+.just.vpill .vd{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.just.vpill:hover .vd,.just.vpill:focus-within .vd{box-shadow:0 0 0 2px var(--accent-line)}
+.xpl .xh{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650;margin:12px 0 5px}
+.xpl .xh:first-child{margin-top:0}
+.xpl ol.xact{margin:0;padding-left:22px;line-height:1.5;color:var(--text)}
+.xpl ol.xact li+li{margin-top:2px}
+.xpl .xsub{margin:8px 0 3px;font-size:var(--t-sm);color:var(--muted)}
+.xpl table.xmeas{width:100%;border-collapse:collapse;font-size:var(--t-sm);line-height:1.4}
+.xpl table.xmeas th{font-size:var(--t-xs);color:var(--faint);text-transform:uppercase;letter-spacing:.04em;font-weight:600;text-align:left;
+  padding:5px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+.xpl table.xmeas td{padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:top;color:var(--muted)}
+.xpl table.xmeas tbody th{text-transform:none;letter-spacing:0;font-size:var(--t-sm);color:var(--text);font-weight:600;padding:5px 8px;vertical-align:top}
+.xpl table.xmeas tr:last-child td,.xpl table.xmeas tr:last-child th{border-bottom:none}
+.xpl td.res.b-high,.xpl td.res.b-low,.xpl td.res.b-missed,.xpl td.res.b-poor,.xpl td.res.b-severely_poor,.xpl td.res.b-under-delivering{color:var(--warn)}
+.xpl td.res.b-met,.xpl td.res.b-ok,.xpl td.res.b-strong,.xpl td.res.b-in_band,.xpl td.res.b-neutral,.xpl td.res.b-budget-bound{color:var(--good)}
+.xpl td.res.b-unknown{color:var(--faint)}
+.xpl ul.xchk{margin:4px 0 0;padding-left:16px;font-size:var(--t-xs);line-height:1.45}
+.xpl ul.xchk li.ok{color:var(--good)}
+.xpl ul.xchk li.no{color:var(--warn)}
+.xpl p.xp{margin:0 0 6px;color:var(--muted);line-height:1.5}
+.jbody .xpl table.xmeas{font-size:11px}
+.jbody .xpl table.xmeas th,.jbody .xpl table.xmeas td{padding:3px 5px}
+.jbody .xpl ol.xact{font-size:var(--t-sm)}
+.just .jbody{display:none}
+.just:hover .jbody,.just:focus-within .jbody{display:block;position:absolute;z-index:30;left:0;top:calc(100% + 6px);width:min(46ch,60vw);
+  max-height:70vh;overflow:auto;
+  padding:11px 13px;border-radius:11px;border:1px solid var(--border);
+  background:var(--surface);box-shadow:var(--shadow);color:var(--muted);
+  font-size:var(--t-sm);font-weight:400;line-height:1.5;white-space:normal;text-align:left}
+/* a hover panel carrying the three explanation blocks needs the room */
+.just:hover .jbody:has(.xpl),.just:focus-within .jbody:has(.xpl){width:min(80ch,90vw)}
+.just:hover .jbody.flt,.just:focus-within .jbody.flt{position:fixed;margin:0}
+.pop{position:relative;display:inline-flex;align-items:center;vertical-align:middle;max-width:100%;min-width:0}
+.pop > *{min-width:0}
+.cxrow > [data-l="Suggestions"] .pop,.cxrow > [data-l="Warnings"] .pop,.cxrow > [data-l="Creative"] .pop,
+td.tipc .pop,td.warnc .pop,td.crc .pop{display:flex;width:100%;max-width:100%;justify-content:center}
+.tip-k{flex:0 1 auto;min-width:0}
+.san,.crb{flex:0 0 auto}
+/* a pill inside a grid cell leaves room for the eye beside it and truncates, never spills */
+.cxrow > [data-l="Decision"] .vd{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.tip-k.none,.tip-k.none:hover{color:var(--faint);background:var(--surface-2);font-weight:500}
+/* more tips than the one shown: a small count beside the phrase */
+.tip-n{flex:0 0 auto;margin-left:4px;font-size:var(--t-xs);font-weight:650;color:var(--accent);cursor:default}
+.pop-body .ph+p+.ph{margin-top:9px}
+.crb.missing{color:var(--faint);border-style:dashed}
+.stf{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:var(--t-xs);margin:0 auto;text-align:center}
+.strow{display:inline-flex;align-items:center;gap:5px}
+.stf select{font:inherit;font-size:var(--t-sm);padding:6px 10px;border-radius:9px;border:1px solid var(--control-border);
+  background:var(--surface);color:var(--text);min-width:112px}
+.stact{display:inline-flex;gap:3px}
+.stact[hidden]{display:none}
+.stact button{font:inherit;width:26px;height:26px;border-radius:8px;border:1px solid var(--control-border);background:var(--surface);cursor:pointer;line-height:1}
+.stact .stok{color:var(--good)}
+.stact .stno{color:var(--bad)}
+.stb{display:inline-block;font-size:10px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;padding:1px 7px;border-radius:6px}
+.stb.ok{background:var(--good-bg);color:var(--good)}
+.stb.bad{background:var(--bad-bg);color:var(--bad)}
+.stf .stq{color:var(--faint);font-weight:500;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stf .sth{color:var(--accent)}
+td.stc,th.stc{text-align:center}
+td.stc{width:150px}
+.cxrow > [data-l="Status"]{display:flex;justify-content:center}
+/* the reject popup opens over the dropdown it belongs to (positioned by the script) */
+.rejmodal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.18)}
+.rejmodal[hidden]{display:none}
+/* The creative, large: a click on a reference ad's thumbnail opens the full-resolution
+   asset over the page - the image, or the video playing. Escape or a click outside
+   closes it. */
+.lightbox{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px}
+.lightbox[hidden]{display:none}
+.lightbox .lbbox{position:relative;max-width:min(92vw,900px);max-height:92vh;display:flex;flex-direction:column;gap:8px}
+.lightbox img,.lightbox video{max-width:min(92vw,900px);max-height:80vh;width:auto;height:auto;border-radius:10px;background:#000;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.lightbox .lbname{color:#fff;font-size:13px;text-align:center;opacity:.9}
+.lightbox .lbclose{position:absolute;top:-14px;right:-14px;width:32px;height:32px;border-radius:50%;border:none;background:#fff;color:#111;font-size:18px;line-height:32px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.rejbox{position:fixed;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);
+  padding:14px 16px;width:min(360px,92vw);display:flex;flex-direction:column;gap:9px}
+.rejbox h3{margin:0;font-size:var(--t-md)}
+.rejbox select,.rejbox textarea{font:inherit;font-size:var(--t-sm);padding:6px 9px;border-radius:9px;border:1px solid var(--control-border);background:var(--surface);color:var(--text);width:100%}
+.rejbox textarea{min-height:56px;resize:vertical}
+.rejbox .acts{display:flex;justify-content:flex-end;gap:8px}
+.rejbox button{font:inherit;font-size:var(--t-sm);padding:6px 12px;border-radius:9px;border:1px solid var(--control-border);background:var(--surface);color:var(--text);cursor:pointer}
+.rejbox .go{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);font-weight:650}
+.rejbox .err{color:var(--bad);font-size:var(--t-sm)}
+a.adlink{color:inherit;text-decoration:none;border-bottom:1px solid transparent}
+a.adlink:hover{border-bottom-color:var(--accent-line);color:var(--text)}
+.adnm{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;vertical-align:bottom}
+.adnm > a.out,.adnm > a.adlink{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none;border-bottom:1px solid transparent}
+.adnm > a.out:hover,.adnm > a.adlink:hover{border-bottom-color:var(--accent-line);color:var(--text)}
+.adnm .ext{font-size:10px;color:var(--faint);margin-left:4px;vertical-align:top}
+a.adpg{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;
+  color:var(--faint);text-decoration:none}
+a.adpg:hover,a.adpg:focus-visible{color:var(--accent);background:var(--accent-soft)}
+.cxname .adnm{display:flex;width:100%}
+.pop+.pop{margin-left:4px}
+.pop .pop-body{display:none}
+.pop:hover .pop-body,.pop:focus-within .pop-body{display:block;position:absolute;z-index:31;left:0;top:calc(100% + 6px);
+  width:min(52ch,64vw);padding:11px 13px;border-radius:11px;border:1px solid var(--border);
+  background:var(--surface);box-shadow:var(--shadow);color:var(--text);
+  font-size:var(--t-sm);font-weight:400;line-height:1.5;white-space:normal;text-align:left;cursor:default}
+.pop-body .ph{font-size:var(--t-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 5px}
+.pop-body .pl{display:grid;grid-template-columns:78px 1fr;gap:8px;padding:2px 0}
+.pop-body .pl .k{color:var(--muted)}
+.pop-body .pl .v{overflow-wrap:anywhere}
+.pop-body p{margin:4px 0 0;color:var(--muted);white-space:pre-line}
+.pop-body p.rfl{color:var(--faint)}
+.pop-body p.rfl a{color:var(--accent);text-decoration:none;font-weight:600}
+.pop-body p.rfl a:hover,.pop-body p.rfl a:focus-visible{text-decoration:underline}
+.pop-body p.rfl .ext{font-size:.85em;margin-left:2px}
+/* the client row's merged tips: a long list, so it scrolls instead of running off the page */
+.pop-body.wide{width:min(64ch,72vw);max-height:64vh;overflow:auto}
+.pop-body .ph+.ph,.pop-body .ta+.ph{margin-top:10px}
+.pop-body .ta{font-size:var(--t-xs);color:var(--faint);margin-top:2px}
+/* the suggestion: the short phrase; the sentence is the hover */
+.tip-k{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:var(--t-xs);font-weight:650;color:var(--accent);background:var(--accent-soft);
+  padding:2px 8px;border-radius:999px;cursor:default;line-height:1.6}
+/* a warning chip: one per metric under the client's written threshold */
+.san{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;
+  letter-spacing:.03em;background:var(--bad-bg);color:var(--bad);white-space:nowrap;cursor:default;line-height:1.6}
+/* the creative description: an icon */
+.crb{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:default}
+.pop:hover .crb,.pop:focus-within .crb{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+/* the verdict pill, coloured by ACTION - never by the label's first word, which is how
+   every label added in September lost its bubble. Unknown actions still get a pill. */
+.vd{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.6;
+  background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.v-cut{background:var(--bad-bg);color:var(--bad)}
+.v-scale{background:var(--good-bg);color:var(--good)}
+.v-landing_page,.v-fix_page_speed,.v-improve_landing_page,.v-improve_page_speed{background:var(--warn-bg);color:var(--warn)}
+.v-new_creative,.v-rewrite,.v-soften,.v-improve_image_headline,.v-improve_copy_offer,
+.v-check_comments,.v-fix_targeting,.v-broaden_audience,
+.v-copy_variant,.v-try_concept,.v-creative_approach,.v-transfer_element{background:var(--accent-soft);color:var(--accent)}
+.vd.sec{display:block;width:max-content;margin-top:3px;font-size:11px;font-weight:500;padding:1px 7px}
+.stsec{margin-top:6px;padding-top:5px;border-top:1px dashed var(--border)}
+.stsec .stsk{display:block;font-size:11px;color:var(--faint);margin-bottom:2px}
+.v-watch,.v-keep,.v-hold,.v-ended{background:var(--surface-2);color:var(--muted);font-weight:500}
+.v-check_tracking,.v-configure_targets,.v-check_delivery,.v-under_delivery,.v-check_pacing,.v-check_arrival,
+.v-investigate_conversion,.v-not_evaluated{background:var(--warn-bg);color:var(--warn)}
+.v-expensive_impressions,.v-cost_rise_shared,.v-budget_raised_cost,.v-investigate_audience,.v-test_creative,
+.v-investigate_economics,.v-investigate_cost,.v-review_budget,.v-review_allocation,.v-investigate_volume{background:var(--accent-soft);color:var(--accent)}
+/* a scale candidate awaiting confirmation reads in the Scale tone, quieter */
+.v-scale_pending{background:var(--good-bg);color:var(--good);font-weight:500}
+/* The client rows that meet the attention rule, named in the row and not only in a
+   pill at the far right of a table you have to scroll sideways to reach. */
+.needs{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:999px;
+  background:var(--bad-bg);color:var(--bad);font-size:var(--t-xs);font-weight:700;
+  letter-spacing:.03em;vertical-align:middle;white-space:nowrap}
+
+/* ---- the expandable client and campaign lists -------------------------------------------
+   One grid template shared by the client row and its ad rows, so the columns line up
+   the whole way down. A table cannot hold a <details> without breaking the row
+   model, which is why this is a grid and carries its own role attributes. */
+.cx{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+  box-shadow:var(--shadow);overflow-x:auto}
+.frz thead th{position:relative;z-index:3;background:var(--surface-2);box-shadow:inset 0 -1px 0 var(--border);will-change:transform}
+.frz > .cxhead{position:relative;z-index:3;will-change:transform}
+.frz.frz-stuck thead th{box-shadow:inset 0 -1px 0 var(--border),0 4px 10px -4px rgba(0,0,0,.35)}
+.frz.frz-stuck > .cxhead{box-shadow:0 4px 10px -4px rgba(0,0,0,.35)}
+.cxhead,.cxrow{display:grid;
+  /* the campaign list: name, decision, suggestions, warnings, creative, client, spend, CPL,
+     CPM through last-edited (9), frequency */
+  grid-template-columns:minmax(230px,1.9fr) minmax(150px,1fr) minmax(140px,.9fr) minmax(120px,.9fr) minmax(88px,.7fr) 40px
+                        repeat(3,minmax(90px,.8fr)) repeat(9,minmax(74px,.6fr)) minmax(86px,.7fr)
+                        repeat(2,minmax(84px,.6fr));
+  gap:10px;align-items:center;padding:9px 14px;min-width:2350px}
+.cxcli .cxhead,.cxcli .cxrow{
+  grid-template-columns:minmax(230px,1.9fr) minmax(150px,1fr) minmax(140px,.9fr) minmax(120px,.9fr) minmax(88px,.7fr) 40px
+                        repeat(3,minmax(90px,.8fr)) repeat(3,minmax(90px,.8fr)) repeat(6,minmax(74px,.6fr))
+                        minmax(86px,.7fr) repeat(2,minmax(84px,.6fr)) minmax(90px,.7fr);
+  min-width:2460px}
+/* a manager's own board has no Ads manager column */
+.cxcli.noam .cxhead,.cxcli.noam .cxrow{
+  grid-template-columns:minmax(230px,1.9fr) minmax(150px,1fr) minmax(140px,.9fr) minmax(120px,.9fr) minmax(88px,.7fr) 40px
+                        repeat(2,minmax(90px,.8fr)) repeat(3,minmax(90px,.8fr)) repeat(6,minmax(74px,.6fr))
+                        minmax(86px,.7fr) repeat(2,minmax(84px,.6fr)) minmax(90px,.7fr);
+  min-width:1990px}
+.cxcamp.nocr .cxhead,.cxcamp.nocr .cxrow{
+  grid-template-columns:minmax(230px,1.9fr) minmax(150px,1fr) minmax(140px,.9fr) minmax(120px,.9fr) minmax(88px,.7fr)
+                        repeat(3,minmax(90px,.8fr)) repeat(9,minmax(74px,.6fr)) minmax(86px,.7fr)
+                        repeat(2,minmax(84px,.6fr));
+  min-width:2300px}
+.cxcli.nocr .cxhead,.cxcli.nocr .cxrow{
+  grid-template-columns:minmax(230px,1.9fr) minmax(150px,1fr) minmax(140px,.9fr) minmax(120px,.9fr) minmax(88px,.7fr)
+                        repeat(3,minmax(90px,.8fr)) repeat(3,minmax(90px,.8fr)) repeat(6,minmax(74px,.6fr))
+                        minmax(86px,.7fr) repeat(2,minmax(84px,.6fr)) minmax(90px,.7fr);
+  min-width:2410px}
+.cxcli.noam.nocr .cxhead,.cxcli.noam.nocr .cxrow{
+  grid-template-columns:minmax(230px,1.9fr) minmax(150px,1fr) minmax(140px,.9fr) minmax(120px,.9fr) minmax(88px,.7fr)
+                        repeat(2,minmax(90px,.8fr)) repeat(3,minmax(90px,.8fr)) repeat(6,minmax(74px,.6fr))
+                        minmax(86px,.7fr) repeat(2,minmax(84px,.6fr)) minmax(90px,.7fr);
+  min-width:1940px}
+.cxhead{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;
+  color:var(--faint);font-weight:600;background:var(--surface-2);
+  border-bottom:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0}
+.cxhead .sub{text-transform:none;letter-spacing:0;color:var(--faint);font-weight:400}
+.cxrow .r,.cxhead .r{text-align:right}
+/* Every cell may shrink to its track. Grid items default to min-width:auto, which
+   forbids shrinking below the content - one long client or campaign name then forces
+   ITS row's column wider than everyone else's, and the whole grid stops lining up.
+   With this, long text ellipsizes inside its own column instead. */
+.cxrow > [role="cell"],.cxhead > [role="columnheader"]{min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+/* The Decision cell hosts the justification popup, which must escape the cell box - and
+   so do the three hover cells beside it. Their in-cell content truncates on its own. */
+.cxrow > [data-l="Decision"],.cxrow > [data-l="Suggestions"],.cxrow > [data-l="Warnings"],
+.cxrow > [data-l="Creative"]{overflow:visible}
+.cxrow > [data-l="Suggestions"],.cxrow > [data-l="Warnings"],.cxrow > [data-l="Creative"],
+.cxhead > .tiph,.cxhead > .wrnh,.cxhead > .crh,.cxhead > .stah{text-align:center}
+.cxrow .n{font-variant-numeric:tabular-nums;line-height:1.15}
+/* The unit label under a client figure. It is load-bearing: a median CPM and a
+   blended one are different numbers and only one of them decided anything. */
+.cxrow .n i{display:block;font-style:normal;font-size:9.5px;text-transform:uppercase;
+  letter-spacing:.05em;color:var(--faint);font-weight:600;margin-top:1px}
+.cxc{border-bottom:1px solid color-mix(in srgb,var(--border) 55%,transparent)}
+.cxc:last-child{border-bottom:none}
+.cxclient{cursor:pointer;list-style:none}
+.cxclient::-webkit-details-marker{display:none}
+.cxclient:hover{background:var(--hover)}
+.cxc[open] > .cxclient{background:var(--surface-2)}
+.cxclient.r-bad{box-shadow:inset 3px 0 0 var(--bad)}
+.cxclient.r-warn{box-shadow:inset 3px 0 0 var(--warn)}
+.cxclient.r-good{box-shadow:inset 3px 0 0 var(--good)}
+.cxname{min-width:0;display:flex;flex-direction:column;gap:1px}
+.cxname > b{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cxname .who{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.cxname .sep{color:var(--border)}
+/* The disclosure arrow, drawn rather than an icon font. */
+.cxclient .chev{width:0;height:0;border:4px solid transparent;border-left-color:var(--muted);
+  margin-right:7px;display:inline-block;vertical-align:middle;transition:transform .12s}
+.cxc[open] .cxclient .chev{transform:rotate(90deg) translateX(1px)}
+@media (prefers-reduced-motion:reduce){ .cxclient .chev{transition:none} }
+/* The ads. Indented and on a recessed ground, so a sub-row cannot be mistaken for
+   another client. The recessed ground is painted on EACH ROW, not on this wrapper:
+   the rows are grids wider than the scroll container, so a wrapper background
+   stopped at the visible width and the colour changed partway across - and sizing
+   the wrapper to its content instead made every client resolve its own column
+   widths, which un-aligned the whole grid. Row-level paint has neither problem. */
+.cxads{background:var(--bg)}
+.cxads > .cxrow:first-child{border-top:1px solid var(--border)}
+.cxad{padding:7px 14px;font-size:var(--t-sm);background:var(--bg);
+  border-bottom:1px solid color-mix(in srgb,var(--border) 40%,transparent)}
+.cxad:last-child{border-bottom:none}
+.cxad > .cxname{padding-left:16px}
+.cxad .cxname a,.cxad .cxname{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cxad.a-cut{box-shadow:inset 3px 0 0 var(--bad)}
+.cxad.a-scale{box-shadow:inset 3px 0 0 var(--good)}
+.cxad.a-landing_page,.cxad.a-check_comments{box-shadow:inset 3px 0 0 var(--warn)}
+.cxad.a-new_creative,.cxad.a-rewrite,.cxad.a-soften{box-shadow:inset 3px 0 0 var(--accent-line)}
+@media(max-width:720px){
+  .cxhead{display:none}
+  /* on a phone the cell is a labelled row, so the hover content sits at the end of it */
+  .cxrow > [data-l] .pop{width:auto;justify-content:flex-end}
+  /* every list template above, so the specific ones cannot outrank the phone layout */
+  .cxcli.noam .cxrow,.cxcli .cxrow,.cxrow{min-width:0;grid-template-columns:1fr;gap:5px}
+  .cxname{grid-column:1 / -1}
+  .cxrow > [data-l]{display:flex;justify-content:space-between;gap:12px;align-items:baseline;
+    text-align:left}
+  .cxrow > [data-l]::before{content:attr(data-l);color:var(--faint);font-size:var(--t-xs);
+    text-transform:uppercase;letter-spacing:.05em;font-weight:600;flex:none}
+  .cxrow > [data-l=""]{display:none}
+  /* Grid blockifies the pill, which would otherwise stretch the whole row. */
+  .cxrow .vd{justify-self:start}
+  .cxrow .n i{display:inline;margin-left:5px;text-transform:none;letter-spacing:0}
+  .cxrow .cmp{text-align:left}
+  .cxad{padding-left:16px}
+  .cxad > .cxname{padding-left:0}
+}
+
+/* The name cell is a column, so anything inside it stretches to the cell's width -
+   which made the "needs attention" badge a bar running to the next column. The tags
+   sit on their own row and each is sized by its own text. */
+.cxname .nm{display:flex;align-items:center;min-width:0}
+.cxname .nm > b,.cxname .nm .cxlink{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cxlink{color:inherit;text-decoration:none;border-bottom:1px solid transparent;min-width:0}
+.cxlink:hover{border-bottom-color:var(--accent);color:var(--accent)}
+.cxname .tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.cxname .tags .needs,.cxname .tags .tag{flex:none}
+/* The "no ads to act on" placeholder sits where a pill sits, so it takes the pill's
+   scale rather than the body's. */
+.cxrow .none{font-size:11px;color:var(--faint)}
+/* The unit, named once under the column header. These views hold only client rows,
+   so every figure in a column is the same kind of figure and repeating the word
+   under each number would be noise. */
+thead th .u{display:block;font-size:9.5px;font-weight:500;color:var(--faint);
+  text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
+/* The label with its unit centred DIRECTLY beneath it, as one stack. Before this the
+   unit sat outside the sort link, flush against the cell edge while the label carried
+   the link's own padding - two texts about one column, visibly unrelated. */
+thead th .hstk{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2}
+thead th .hl{display:inline-flex;align-items:center;gap:5px}
+thead th .thp{display:flex;padding:9px 14px}
+thead th.r .thp{justify-content:flex-end}
+/* The client grid's own template lives beside the shared one above (.cxcli). A second
+   copy used to sit here, one track short since the hover columns arrived, and won by
+   source order - every client row wrapped its last cells onto a new line. */
+.cxhead .cmp,.cxrow .cmp{background:color-mix(in srgb,var(--surface-2) 60%,transparent);
+  border-radius:6px;text-align:center;color:var(--muted)}
+.cxhead .cmp{font-size:9.5px;line-height:1.25;text-transform:none;letter-spacing:0;
+  padding:3px 4px;white-space:normal}
+.cxhead .cmp .u{display:block;font-weight:500;color:var(--faint)}
+.cxcamp .cxhead,.cxcamp .cxrow{min-width:1780px}
+.cxrow .tx{font-size:var(--t-sm);color:var(--muted);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+/* The column headers sort the ADS inside each client, never the clients - the client
+   order is the "Sort clients" control in the filters. */
+.cxhead .asort{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:3px}
+.cxhead .asort:hover{color:var(--text)}
+.cxhead .asort.on{color:var(--accent)}
+.cxhead .ar{font-size:8px}
+details.sec{margin:14px 0}
+details.sec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;padding:12px 16px;
+  border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);
+  font-size:var(--t-lg);font-weight:650}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary:before{content:"\25B8";color:var(--faint);font-size:var(--t-md)}
+details.sec[open]>summary:before{content:"\25BE"}
+details.sec[open]>summary{margin-bottom:12px}
+details.sec>summary .st .sub{font-size:var(--t-xs);font-weight:500;color:var(--faint);letter-spacing:0;margin-left:6px}
+details.sec>summary .sn{margin-left:auto;font-size:var(--t-sm);font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 10px}
+/* Verdict colours, the same set the ad list uses. A decision that reads red on one
+   page and grey on another is two different decisions to whoever is scanning it. */
+.vd{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.6}
+.v-cut{background:var(--bad-bg);color:var(--bad)}
+.v-scale{background:var(--good-bg);color:var(--good)}
+.v-landing{background:var(--warn-bg);color:var(--warn)}
+.v-needs,.v-rewrite,.v-soften,.v-check{background:var(--accent-soft);color:var(--accent)}
+.v-watch,.v-working,.v-too{background:var(--surface-2);color:var(--muted);font-weight:500}
+
+.sweepbox{margin-top:26px}
+.sweepbox > summary{display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+  list-style:none;color:var(--muted);font-size:var(--t-sm);padding:6px 10px;
+  border-radius:9px;border:1px solid var(--border);background:var(--surface)}
+.sweepbox > summary::-webkit-details-marker{display:none}
+.sweepbox > summary:hover{color:var(--text);background:var(--surface-2)}
+.sweepbox .sb{margin-top:10px;padding:13px 15px;border:1px solid var(--border);
+  border-radius:var(--radius);background:var(--surface);font-size:var(--t-sm);
+  color:var(--muted);display:flex;flex-direction:column;gap:9px}
+.sweepbox .sb b{color:var(--text);font-weight:650}
+.sweepbox .sb .sep{color:var(--faint);padding:0 2px}
+
+@media(max-width:720px){
+  .seg.right{margin-left:0}
+  .ctrls-row{gap:8px}
+  .fbar .filterbox{flex:1 1 100%}
+  .viewby,.viewby > summary,.filterbox > summary{width:100%}
+  .viewby > summary,.filterbox > summary{justify-content:space-between;min-height:44px}
+  .vmenu{width:100%}
+  .seg a{min-height:40px;display:inline-flex;align-items:center}
+}
+
+@media (forced-colors:active){ .mark{forced-color-adjust:none} }
+
+@media(max-width:980px){
+  /* The rail becomes a scrolling strip rather than a drawer: no JavaScript, nothing
+     to trap focus in, and every destination stays one tap away. */
+  .shell{display:block}
+  .side{position:sticky;top:0;z-index:30;width:auto;height:auto;flex-direction:row;
+    align-items:center;gap:12px;overflow-x:auto;overflow-y:visible;
+    border-right:none;border-bottom:1px solid var(--border);padding:8px 14px}
+  .navsec{display:flex;align-items:center;gap:8px}
+  .navsec + .navsec{margin-top:0}
+  .navsec h2{margin:0;padding:0;white-space:nowrap}
+  .navsec ul{flex-direction:row;gap:4px}
+  /* The rail is a horizontal strip here. A collapsed group would put every
+     destination behind an extra tap, so groups flatten and the summary becomes a
+     plain label. */
+  .navgrp{display:flex;align-items:center;gap:8px}
+  .navgrp > summary{display:none}
+  .navgrp ul{margin:0;padding-left:0;border-left:none}
+  .navsec a{padding:9px 11px;min-height:40px;display:flex;align-items:center;white-space:nowrap}
+  .sidefoot{display:none}
+  .topbar{position:static;padding:14px}
+  .topbar h1{font-size:21px}
+  .wrap{padding:14px 14px 20px}
+}
+{% block style %}{% endblock %}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="/">{% include "_mark.html" %} AdPilot</a>
+    {% for section, groups in nav_sections %}
+    <div class="navsec">
+      <h2>{{ section }}</h2>
+      {% for glabel, gkey, items in groups %}
+      {# <details> rather than a scripted menu: it opens and closes on click and on
+         Enter, works with no JavaScript, and needs no focus trap. It is forced open
+         on the page you are actually on, so you never land somewhere and find the
+         nav collapsed around you. #}
+      {% set in_group = items | selectattr('2', 'equalto', page) | list | length > 0 %}
+      <details class="navgrp" {{ 'open' if in_group }}>
+        <summary>
+          <span class="chev" aria-hidden="true"></span>{{ glabel }}
+        </summary>
+        <ul>
+          {% for href, label, key, platform in items %}
+          {% set current = (page == key and active_platform == platform) %}
+          <li><a href="{{ href }}" class="{{ 'on' if current }}"
+                 {%- if current %} aria-current="page"{% endif %}>{{ label }}</a></li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    {#- Only when there is a session to sign out of. With the login off the board is
+        one shared view and a "Sign out" that leads nowhere is worse than no control. #}
+    {%- if show_signout %}
+    <div class="railfoot">
+      <div class="sidefoot whoami">
+        <span class="nm">{{ user.label }}</span>
+        <form method="post" action="{{ url_for('logout') }}"><button type="submit">Sign out</button></form>
+      </div>
+    </div>
+    {%- endif %}
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="tt">
+        <h1>{% block h1 %}{% endblock %}</h1>
+        <p class="sub">{% block sub %}{% endblock %}</p>
+      </div>
+      {%- if engine is defined and engines is defined %}
+      {# Which verdict method YOU see. Held in your own session, so the board always opens on
+         Current and your choice follows you from page to page until the browser session ends;
+         nobody else's view moves. The other engine's verdicts, history and status items stay
+         stored either way and come back with the other button. #}
+      <form class="theme engine" method="post" action="{{ url_for('set_engine') }}" role="group" aria-label="Verdict method"
+            title="Which verdict method you see. Both are computed on every sweep; this changes only your own view, for this browser session - every visit starts on Current.">
+        {# back to this page, first page of the list: the other engine's list is a different list #}
+        <input type="hidden" name="next" value="{{ request.path ~ qs(page=None) }}">
+        <span class="ek">Verdicts</span>
+        {%- for key, name in engines.items() %}<button type="submit" name="engine" value="{{ key }}" class="{{ 'on ' ~ key if engine == key }}" aria-pressed="{{ 'true' if engine == key else 'false' }}">{{ name }}</button>{% endfor %}
+        {%- if v2_on %}<a class="tl" href="{{ url_for('targets_page') }}" title="The cost-per-lead and lead-volume targets the Phase 2 verdicts judge against">Targets</a>{% endif %}
+      </form>
+      {%- endif %}
+      <div class="theme" role="group" aria-label="Colour theme">
+        <button type="button" data-theme-set="system" title="Follow the device setting">Auto</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button>
+      </div>
+      {%- if last_swept or (user and page != 'changes') %}
+      {# How fresh the board is, beside the thing it describes. In Eastern, because
+         that is where the team is and a UTC stamp gets re-subtracted every read.
+         The Change history link is NOT gated on the sweep stamp: it is a page, not a
+         property of this sweep, so it shows on every signed-in view. #}
+      <div class="lastup">
+        {%- if last_swept %}<span class="k">Last updated</span><b>{{ last_swept }}</b>{% endif %}
+        {%- if user and page != 'changes' %}<a class="chlink" href="{{ url_for('changes') }}">Change history</a>{% endif %}
+      </div>
+      {%- endif %}
+    </header>
+    <div class="wrap" id="content" tabindex="-1">
+      {% block body %}{% endblock %}
+      <footer>
+        AdPilot &middot; Example Agency &middot; {{ today }}
+        {# Board pages opt in; the client page deliberately does not. #}
+        {% if provenance is defined and provenance %}<br>Performance figures are authoritative at the ad platform. This view is a copy.
+        <br>Recommendations only &mdash; nothing here has been actioned, and the system
+        does not touch an ad account.{% if last_swept %} Last swept {{ last_swept }}.{% endif %}{% endif %}
+      </footer>
+    </div>
+  </main>
+</div>
+<script>
+/* The only script the dashboard carries, and it does exactly two small things.
+ *
+ * 1) Close the Breakdown menu on outside click / Escape. <details> is what makes it
+ *    openable on iOS - Safari will not focus a non-form element on tap, so the
+ *    :focus-within version could not be opened on a phone at all. But <details> has
+ *    no notion of "somebody clicked elsewhere". Degrades to a menu that closes on
+ *    its own button.
+ * 2) Reveal Clear filters the moment a filter control is touched, before Apply. The
+ *    server only knows about APPLIED filters; a half-filled form it has never seen
+ *    still deserves a way out. Degrades to the link appearing after Apply.
+ */
+/* Only the Breakdown menu is an overlay; the filter panel is in-flow and stays open. */
+var MENUS = 'details.viewby[open]';
+document.addEventListener('click', function (e) {
+  document.querySelectorAll(MENUS).forEach(function (d) {
+    if (!d.contains(e.target)) { d.open = false; }
+  });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') {
+    document.querySelectorAll(MENUS).forEach(function (d) { d.open = false; });
+  }
+});
+document.addEventListener('input', function (e) {
+  var f = e.target && e.target.closest ? e.target.closest('form.filters') : null;
+  if (!f) return;
+  var bar = f.closest('.fbar');
+  var c = bar ? bar.querySelector('.clearall') : null;
+  if (c) c.hidden = false;
+});
+</script>
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="The creative, large">
+  <div class="lbbox">
+    <button type="button" class="lbclose" id="lbclose" aria-label="Close">&#10005;</button>
+    <img id="lbimg" alt="" hidden>
+    <video id="lbvideo" controls playsinline hidden></video>
+    <div class="lbname" id="lbname"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var box = document.getElementById('lightbox'), img = document.getElementById('lbimg'),
+      vid = document.getElementById('lbvideo'), name = document.getElementById('lbname');
+  if (!box) return;
+  function close(){ box.hidden = true; img.hidden = true; img.removeAttribute('src'); vid.pause(); vid.hidden = true; vid.removeAttribute('src'); vid.load(); }
+  function open(url, label){
+    name.textContent = label || '';
+    // The full asset is an image or an MP4; the route serves whichever Meta holds. Try
+    // the image first and fall back to the video when the browser refuses the bytes.
+    img.hidden = false; vid.hidden = true;
+    img.onerror = function(){ img.hidden = true; img.removeAttribute('src'); vid.src = url; vid.hidden = false; vid.play().catch(function(){}); };
+    img.src = url;
+    box.hidden = false;
+  }
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a.thumbwrap');
+    if (a) { e.preventDefault(); open(a.getAttribute('href'), a.getAttribute('data-name')); return; }
+    if (e.target === box || (e.target.closest && e.target.closest('#lbclose'))) close();
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !box.hidden) close(); });
+})();
+</script>
+<div class="rejmodal" id="rejmodal" hidden role="dialog" aria-modal="true" aria-labelledby="rejh">
+  <div class="rejbox">
+    <h3 id="rejh">Why is this rejected?</h3>
+    <select id="rejreason" aria-label="Reason"><option value="">Pick a reason&hellip;</option>{% for k, l in reject_reasons %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+    <textarea id="rejnote" placeholder="Note (optional)" maxlength="300" aria-label="Note"></textarea>
+    <div class="err" id="rejerr" hidden>A reason is needed to reject.</div>
+    <div class="acts"><button type="button" id="rejcancel">Cancel</button><button type="button" class="go" id="rejgo">Reject</button></div>
+  </div>
+</div>
+<script>
+// saves, the cross puts the previous value back. Rejected opens the popup for a reason (and
+// a note); Cancel clears the selection; there is no rejecting without a reason.
+(function () {
+  var modal = document.getElementById('rejmodal'), reason = document.getElementById('rejreason'),
+      note = document.getElementById('rejnote'), err = document.getElementById('rejerr'), current = null;
+  function reset(form) { var sel = form.querySelector('.stsel'); sel.value = form.dataset.prev; var a = form.querySelector('.stact'); if (a) a.hidden = true; }
+  function closeModal() { if (modal) modal.hidden = true; if (current) reset(current); current = null; }
+  document.addEventListener('change', function (e) {
+    var sel = e.target;
+    if (!sel.classList || !sel.classList.contains('stsel')) return;
+    var form = sel.form, act = form.querySelector('.stact');
+    if (sel.value === form.dataset.prev) { if (act) act.hidden = true; return; }
+    if (sel.value === 'rejected') {
+      current = form; if (reason) reason.value = ''; if (note) note.value = ''; if (err) err.hidden = true;
+      if (modal) {
+        modal.hidden = false;
+        var box = modal.querySelector('.rejbox'), r = sel.getBoundingClientRect();
+        if (box) {
+          var w = Math.min(360, window.innerWidth * 0.92), h = box.offsetHeight || 220;
+          var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+          var top = r.bottom + 6; if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+          box.style.left = left + 'px'; box.style.top = top + 'px';
+        }
+        if (reason) reason.focus();
+      }
+      return;
+    }
+    if (act) act.hidden = false;
+  });
+  document.addEventListener('click', function (e) {
+    var no = e.target.closest('.stno');
+    if (no) { reset(no.form); return; }
+    if (e.target === modal) closeModal();
+  });
+  var cancel = document.getElementById('rejcancel'), go = document.getElementById('rejgo');
+  if (cancel) cancel.addEventListener('click', closeModal);
+  if (go) go.addEventListener('click', function () {
+    if (!current) return;
+    if (!reason.value) { err.hidden = false; reason.focus(); return; }
+    current.querySelector('input[name=reason]').value = reason.value;
+    current.querySelector('input[name=note]').value = note.value;
+    var f = current; current = null; modal.hidden = true; f.submit();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal && !modal.hidden) closeModal(); });
+})();
+</script>
+<script>
+// Frozen column headers (see the .frz rules): the page keeps its one scroll; each header
+// row is slid down by the distance its table has scrolled past the BOTTOM OF THE PAGE BAR -
+// the bar is sticky and 92px tall, and a header held at the window's top edge sat behind
+// of its own table.
+(function () {
+  var frames = Array.prototype.slice.call(document.querySelectorAll('.frz'));
+  if (!frames.length) return;
+  function heads(w) {
+    return w.classList.contains('cx') ? w.querySelectorAll(':scope > .cxhead')
+                                        : w.querySelectorAll(':scope thead th');
+  }
+  var bar = document.querySelector('.topbar');
+  var queued = false;
+  function ceiling() {
+    // where the held header must stop: under the sticky page bar when there is one
+    if (!bar) return 0;
+    var cs = getComputedStyle(bar);
+    if (cs.position !== 'sticky' && cs.position !== 'fixed') return 0;
+    return Math.max(0, bar.getBoundingClientRect().bottom);
+  }
+  function place() {
+    queued = false;
+    var narrow = window.innerWidth <= 720, top = ceiling();
+    frames.forEach(function (w) {
+      var hs = heads(w);
+      if (!hs.length) return;
+      var off = 0;
+      if (!narrow && w.offsetParent) {
+        var r = w.getBoundingClientRect(), hh = hs[0].offsetHeight;
+        if (r.top < top && r.bottom > top + hh) off = Math.min(top - r.top, r.height - hh);
+      }
+      var t = off > 0.5 ? 'translateY(' + Math.round(off) + 'px)' : '';
+      for (var i = 0; i < hs.length; i++) hs[i].style.transform = t;
+      w.classList.toggle('frz-stuck', off > 0.5);
+    });
+  }
+  function ask() { if (!queued) { queued = true; requestAnimationFrame(place); } }
+  window.addEventListener('scroll', ask, { passive: true });
+  window.addEventListener('resize', ask);
+  window.addEventListener('load', ask);
+  document.addEventListener('toggle', ask, true);
+  place();
+})();
+</script>
+{% block script %}{% endblock %}
+<script>
+(function () {
+  // The theme switch: the choice lives in this browser, applied before first paint by the
+  // one-line script in <head>; System removes the override so the device decides.
+  var root = document.documentElement, KEY = 'theme';
+  var buttons = document.querySelectorAll('.theme [data-theme-set]');
+  function current() { try { return localStorage.getItem(KEY) || 'system'; } catch (e) { return 'system'; } }
+  function apply(v) {
+    if (v === 'light' || v === 'dark') root.setAttribute('data-theme', v); else root.removeAttribute('data-theme');
+    buttons.forEach(function (b) { var on = b.dataset.themeSet === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.themeSet;
+      try { if (v === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch (e) {}
+      apply(v);
+    });
+  });
+  apply(current());
+})();
+</script>
+
+<script>
+(function () {
+  // The verdict reasoning panel opens under the pill, and the pill sits inside a table
+  // that scrolls sideways (.tablewrap on the ads board, .cx on the dashboard). A box that
+  // scrolls on one axis clips on both - CSS gives overflow-y the same treatment as
+  // overflow-x whatever it is set to - so the panel was cropped at the table's bottom
+  //
+  // While a panel is open it is anchored to the viewport instead of to the pill, so it
+  // extends past the table, and it opens ABOVE the pill when there is not enough room
+  // below. Positioning is the script's only job: if this never runs the panel still opens
+  // where it always did, clipped as before.
+  var GAP = 6, EDGE = 8, MIN = 140, open = null;
+
+  function panel(j) { return j && j.querySelector('.jbody'); }
+
+  function place(j) {
+    var b = panel(j);
+    if (!b) return;
+    b.classList.add('flt');
+    b.style.maxHeight = b.style.top = b.style.left = '';   // measure at its natural size
+    var r = j.getBoundingClientRect();
+    var doc = document.documentElement, vw = doc.clientWidth, vh = doc.clientHeight;
+    var below = vh - r.bottom - GAP - EDGE, above = r.top - GAP - EDGE;
+    var up = b.offsetHeight > below && above > below;
+    b.style.maxHeight = Math.max(MIN, up ? above : below) + 'px';
+    var h = b.offsetHeight, w = b.offsetWidth;
+    b.style.top = Math.round(up ? Math.max(EDGE, r.top - GAP - h) : r.bottom + GAP) + 'px';
+    b.style.left = Math.round(Math.min(Math.max(EDGE, r.left), Math.max(EDGE, vw - w - EDGE))) + 'px';
+    open = j;
+  }
+
+  function clear(j) {
+    var b = panel(j);
+    if (b) { b.classList.remove('flt'); b.style.maxHeight = b.style.top = b.style.left = ''; }
+    if (open === j) open = null;
+  }
+
+  function just(e) { return e.target && e.target.closest ? e.target.closest('.just') : null; }
+  function left(e, j) { return !(e.relatedTarget && j.contains(e.relatedTarget)); }
+
+  document.addEventListener('mouseover', function (e) {
+    var j = just(e);
+    if (!j || j === open) return;
+    if (open) clear(open);
+    place(j);
+  });
+  document.addEventListener('mouseout', function (e) {
+    var j = just(e);
+    if (j && j === open && left(e, j)) clear(j);
+  });
+  // Focus is the keyboard equivalent and is singular, so exactly one can be open.
+  document.addEventListener('focusin', function (e) {
+    var j = just(e);
+    if (open && open !== j) clear(open);
+    if (j) place(j);
+  });
+  document.addEventListener('focusout', function (e) {
+    var j = just(e);
+    if (j && left(e, j)) clear(j);
+  });
+  // Pinned to the viewport, it would otherwise stay behind when the page or the table
+  // moves under it. Capture, so scrolling inside .tablewrap counts.
+  window.addEventListener('scroll', function () { if (open) place(open); }, true);
+  window.addEventListener('resize', function () { if (open) place(open); });
+})();
+</script>
+</body>
+</html>

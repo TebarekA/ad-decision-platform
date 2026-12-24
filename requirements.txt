@@ -1,0 +1,11 @@
+flask==3.1.0
+gunicorn==23.0.0
+requests==2.32.3
+psycopg[binary]==3.2.13
+python-dotenv==1.0.1
+pytest==8.3.4
+tzdata==2024.2
+# Creative analysis. Both optional at import - app/creative.py reports itself
+# unavailable and the sweep counts the skip rather than failing on a missing wheel.
+pillow==11.1.0
+imageio-ffmpeg==0.5.1

@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% import "_adcells.html" as cells with context %}
+{% block title %}{{ ad.ad_name if ad else 'Ad' }} &middot; AdPilot{% endblock %}
+{% block style %}
+.back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;color:var(--muted);font-size:var(--t-sm);
+  padding:7px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);margin:0 0 14px}
+.back:hover{background:var(--surface-2);color:var(--text)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:1px;background:var(--border);
+  border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin:0 0 16px}
+.kpi{background:var(--surface);padding:13px 15px}
+.kpi .k{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650}
+.kpi .v{font-size:19px;font-weight:650;letter-spacing:-.02em;margin-top:3px;font-variant-numeric:tabular-nums}
+.kpi .n{font-size:var(--t-sm);color:var(--faint);margin-top:1px}
+.ch{font-size:var(--t-lg);margin:26px 0 10px}
+.card{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);padding:14px 16px}
+.verdict{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr);gap:18px;align-items:start}
+.verdict .r{color:var(--muted);line-height:1.5;margin-top:8px}
+.verdict .vlab{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650}
+.verdict .vblk+.vblk{margin-top:14px}
+.verdict .who{font-size:var(--t-sm);color:var(--muted);margin-top:6px}
+.verdict .r+.r{margin-top:6px}
+.verdict .rv{font-weight:600;color:var(--text)}
+.verdict .vd.sec{display:inline-block;width:auto;margin:0 0 0 6px;font-size:12px;font-weight:600;padding:2px 9px}
+/* Action taken? is as wide as its dropdown and no wider - the column used to take
+   half the card to hold a select. */
+.vact{display:grid;grid-template-columns:max-content max-content;gap:9px 14px;align-items:start;justify-content:start}
+.vact .vh{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:650;
+  border-bottom:1px solid var(--border);padding-bottom:6px}
+.vact .stf{margin:0;align-items:flex-start;text-align:left}
+.verdict .vfull{grid-column:1 / -1;border-top:1px solid var(--border);padding-top:12px}
+.verdict .vfull .vlab{display:block;margin-bottom:8px}
+@media (max-width:760px){.verdict{grid-template-columns:1fr}}
+.sugwrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
+.sugs{display:grid;gap:12px}
+table.sug{width:100%;min-width:900px;table-layout:fixed;border-collapse:collapse;font-size:var(--t-md)}
+table.sug th{font-size:var(--t-xs);color:var(--faint);text-transform:uppercase;letter-spacing:.05em;font-weight:600;text-align:left;
+  padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+table.sug td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:top;line-height:1.5}
+table.sug tr:last-child td{border-bottom:none}
+table.sug .r{text-align:right}
+table.sug .pill{white-space:normal;text-transform:none;letter-spacing:0;line-height:1.35;display:inline-block;padding:4px 9px}
+.pill{font-size:var(--t-xs);font-weight:650;letter-spacing:.03em;text-transform:uppercase;padding:3px 9px;border-radius:7px;
+  background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.pill.a-try_concept,.pill.a-creative_approach,.pill.a-transfer_element,.pill.a-copy_variant{background:var(--accent-soft);color:var(--accent)}
+table.sug .ref .k{color:var(--faint);font-weight:500}
+table.sug .wl{margin:0;padding-left:18px;list-style:disc}
+table.sug .wh{font-weight:600}
+table.sug .wsp{height:8px}
+table.sug .wrule{border-top:1px solid var(--border);margin:7px 0}
+table.sug .fs+.fs{margin-top:4px}
+table.sug .since{color:var(--faint);font-size:var(--t-xs);margin-top:4px}
+table.sug .what .fs{text-align:justify;hyphens:auto}
+table.sug.shist{table-layout:auto;min-width:900px}
+table.sug.shist .what{min-width:320px}
+table.sug .exact{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+table.sug .exact .xl{font-weight:600}
+table.sug .thumbwrap{display:block;margin-top:6px;cursor:zoom-in}
+table.sug .thumb{display:block;width:100%;max-width:100%;height:auto;border-radius:6px;border:1px solid var(--border)}
+table.sug .sst{overflow-wrap:anywhere}
+table.sug .ssf .ssby{font-size:var(--t-xs)}
+table.sug .refblk{margin-top:10px;text-align:center}
+table.sug .refh{font-size:var(--t-xs);color:var(--faint);text-transform:uppercase;letter-spacing:.05em;font-weight:600;margin-bottom:3px}
+table.sug .rfa{font-weight:600;font-size:var(--t-sm);word-break:break-word}
+table.sug .rfc{font-weight:400;font-size:var(--t-sm);color:var(--muted);word-break:break-word}
+table.sug .rfch{margin-top:8px}
+table.sug .rfcl{font-size:var(--t-sm);word-break:break-word}
+table.sug details.more{margin-top:8px}
+table.sug details.more summary{cursor:pointer;list-style:none;color:var(--muted);font-size:var(--t-xs);font-weight:600;
+  text-transform:uppercase;letter-spacing:.05em;user-select:none}
+table.sug details.more summary::-webkit-details-marker{display:none}
+table.sug details.more summary::before{content:"+ "}
+table.sug details.more[open] summary::before{content:"\2212 "}
+table.sug details.more .md{margin-top:8px}
+table.sug .pop .pop-body{left:auto;right:0}
+/* every column centred, headers over their values; the two text columns read left */
+table.sug th,table.sug td{text-align:center;vertical-align:middle}
+table.sug .what,table.sug .why,table.sug th:nth-child(2),table.sug th:nth-child(3){text-align:left}
+table.sug .r{text-align:center}
+table.sug .pop{justify-content:center}
+table.sug .ref{text-align:center}
+table.sug .tk .pill{display:inline-block}
+.ct{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.c-stopped{background:var(--bad-bg);color:var(--bad)}
+.c-relaunched,.c-created,.c-budget_increased{background:var(--good-bg);color:var(--good)}
+.c-budget_decreased{background:var(--warn-bg);color:var(--warn)}
+.c-renamed,.c-moved,.c-edited,.c-reassigned,.c-creative_changed,.c-destination_changed{background:var(--accent-soft);color:var(--accent)}
+.mono{font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 14px;font-size:var(--t-md);line-height:1.5}
+.kv .k{color:var(--faint)}
+.adhead{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin:0 0 18px}
+.adhead .kv{grid-template-columns:90px 1fr}
+.metabtn{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;border:1px solid var(--accent-line);
+  background:var(--accent-soft);color:var(--accent);text-decoration:none;font-weight:650;font-size:var(--t-sm);white-space:nowrap}
+.metabtn:hover{filter:brightness(1.05)}
+.llms{padding:8px 0;border-top:1px solid var(--border)}
+.llms:first-child{border-top:none}
+.llmh{display:flex;justify-content:space-between;gap:10px;font-size:var(--t-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.llmm{text-transform:none;letter-spacing:0;color:var(--faint)}
+.llml{display:grid;grid-template-columns:84px 1fr;gap:8px;padding:2px 0}
+.llml.solo{grid-template-columns:1fr}
+.llml .k{color:var(--muted)}
+.llml .v{overflow-wrap:anywhere;white-space:pre-line}
+{% include "_trend_style.html" %}
+{% endblock %}
+
+{% block h1 %}{{ ad.ad_name if ad else 'Ad ' ~ ad_id }}{% endblock %}
+{% block sub %}{% endblock %}
+
+{% block body %}
+<a class="back" href="{{ url_for('index', platform='Facebook') }}">&larr; Return to dashboard</a>
+{% if note %}<div class="banner caution"><span class="ico">&#9679;</span><div>{{ note }}</div></div>{% endif %}
+{% if ad %}
+<div class="adhead">
+  <div class="kv">
+    <span class="k">Client</span><span><a href="{{ url_for('ad_review', client=ad.client, days=window) }}">{{ ad.client }}</a></span>
+    <span class="k">Campaign</span><span>{{ ad.campaign_name or '&mdash;' | safe }}</span>
+    <span class="k">Ad set</span><span>{{ ad.adset_name or '&mdash;' | safe }}</span>
+  </div>
+  {%- set u = ad_url(ad.account_id, ad.ad_id, ad.platform, ad.campaign_id, ad.adset_id) %}
+  {% if u %}<a class="metabtn" href="{{ u }}" target="_blank" rel="noopener noreferrer">Open in {{ platform_display(ad.platform) }} <span aria-hidden="true">&#8599;</span></a>{% endif %}
+</div>
+
+{% macro kpis(r, title) %}
+<div class="faint" style="margin:0 0 6px;font-size:var(--t-sm)">{{ title }}</div>
+<div class="kpis">
+  <div class="kpi"><div class="k">Spend</div><div class="v">{{ r.spend | money0 }}</div></div>
+  <div class="kpi"><div class="k">Leads</div><div class="v">{{ r.leads if r.leads is not none else '&mdash;' | safe }}</div></div>
+  <div class="kpi"><div class="k">CPL</div><div class="v">{{ r.cpl | money }}</div></div>
+  <div class="kpi"><div class="k">CPM</div><div class="v">{{ r.cpm | money }}</div>
+    <div class="n">account {{ r.acct_cpm | money }}{% if r.ns and r.ns.cpm is not none %} &middot; North Star {{ r.ns.cpm | money }}{% endif %}</div></div>
+  <div class="kpi"><div class="k">Click-through</div><div class="v">{{ r.ctr | pct }}</div>
+    <div class="n">account {{ r.acct_ctr | pct }}{% if r.ns and r.ns.ctr is not none %} &middot; North Star {{ r.ns.ctr | pct }}{% endif %}</div></div>
+  {%- if r.platform == 'google_ads' %}
+  <div class="kpi"><div class="k">Views + clicks rate</div><div class="v">{{ r.ctr_all | pct }}</div><div class="n">of impressions</div></div>
+  <div class="kpi"><div class="k">Opt-in</div><div class="v">{{ r.opt_in | pct }}</div><div class="n">account {{ r.acct_optin | pct }}</div></div>
+  <div class="kpi"><div class="k">Freq</div><div class="v">{{ '%.1f' | format(r.frequency) if r.frequency else '&mdash;' | safe }}</div><div class="n">the campaign's</div></div>
+  {%- elif r.platform == 'tiktok' %}
+  <div class="kpi"><div class="k">Opt-in</div><div class="v">{{ r.opt_in | pct }}</div><div class="n">account {{ r.acct_optin | pct }}</div></div>
+  <div class="kpi"><div class="k">Freq</div><div class="v">{{ '%.1f' | format(r.frequency) if r.frequency else '&mdash;' | safe }}</div></div>
+  {%- else %}
+  <div class="kpi"><div class="k">All-clicks click-thru</div><div class="v">{{ r.ctr_all | pct }}</div></div>
+  <div class="kpi"><div class="k">Opt-in</div><div class="v">{{ r.opt_in | pct }}</div><div class="n">account {{ r.acct_optin | pct }}</div></div>
+  <div class="kpi"><div class="k">LP views</div><div class="v">{{ r.lpv | pct }}</div><div class="n">of link clicks</div></div>
+  <div class="kpi"><div class="k">Freq</div><div class="v">{{ '%.1f' | format(r.frequency) if r.frequency else '&mdash;' | safe }}</div></div>
+  {%- endif %}
+</div>
+{% endmacro %}
+
+{{ kpis(ad, 'Last ' ~ window ~ ' days') }}
+{% if other %}{{ kpis(other, 'Last ' ~ other_window ~ ' days') }}{% endif %}
+
+<details class="sec"><summary><span class="st">Current Verdict and Status</span></summary>
+{# Left: what the system says. Right: one row per verdict, and the dropdown that
+   records what was done about it - a verdict and its answer on the same line. #}
+{%- set rp = role_prefix if role_prefix is defined and role_prefix else '' %}
+<div class="card verdict">
+  <div>
+    <div class="vblk">
+      <span class="vlab">Current verdicts:</span> {{ cells.pill(ad) }}
+      {%- if ad.owner %}<div class="who">Assign to {{ ad.owner }}</div>{% endif %}
+    </div>
+    {%- if not ad.explanation %}
+    <div class="vblk">
+      <span class="vlab">Verdict reasoning:</span>
+      {%- if ad.secondary %}
+      <div class="r"><span class="rv">{{ ad.label }}</span> &mdash; {{ ad.reason }}</div>
+      <div class="r"><span class="rv">{{ ad.secondary.label }}</span> &mdash; {{ ad.secondary.reason or 'No reasoning recorded.' }}</div>
+      {%- else %}
+      <div class="r">{{ ad.reason }}</div>
+      {%- endif %}
+    </div>
+    {%- endif %}
+  </div>
+  <div class="vact">
+    <div class="vh">Verdict</div><div class="vh">Action taken?</div>
+    <div><span class="vd v-{{ ad.action }}" title="{{ ad.label }}">{{ ad.label }}</span></div>
+    <div>{{ cells.status_form(ad, request.full_path, rp ~ 'primary') }}</div>
+    {%- if ad.secondary %}
+    <div><span class="vd v-{{ ad.secondary.action }}" title="{{ ad.secondary.label }}">{{ ad.secondary.label }}</span></div>
+    <div>{% if ad.secondary_status %}{{ cells.status_form(ad.secondary_status, request.full_path, rp ~ 'secondary') }}{% else %}<span class="faint">&mdash;</span>{% endif %}</div>
+    {%- endif %}
+  </div>
+  {%- if ad.explanation %}
+  <div class="vfull">
+    <span class="vlab">Verdict reasoning:</span>
+    {{ cells.explain(ad.explanation, ad.secondary) }}
+  </div>
+  {%- endif %}
+</div>
+</details>
+{% set sugg_csv = url_for('export_suggestions', ad_id=ad_id, window=window) if tips else none %}
+{% include "_suggestions.html" %}
+<details class="sec"><summary><span class="st">Trend <span class="sub">(Historical Change of Metrics)</span></span></summary>
+{% if trend.points %}
+<div class="trend">
+  <div class="trendhead">
+    <div class="tt">{{ trend.since }} to {{ trend.until }} <span class="faint">&middot; each point is the 7-day trailing figure that day</span></div>
+    <div class="toggles" role="group" aria-label="Lines shown">
+      {% for key, lbl, unit, axis, on in trend.metrics %}
+      <label class="tg tg-{{ key }}"><input type="checkbox" data-metric="{{ key }}" data-unit="{{ unit }}" data-axis="{{ axis }}" data-label="{{ lbl }}"{{ ' checked' if on }}> {{ lbl }} <span class="faint">({{ unit }}{% if axis == 'own' %}, own scale{% endif %})</span></label>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="chartwrap"><svg id="trendchart" role="img" aria-label="Trend for {{ ad.ad_name }}"></svg><div id="trendtip" class="trendtip" hidden></div></div>
+  <div class="trendnote" role="note"><span class="tn-ico" aria-hidden="true">&#9432;</span><div><b>Every point is a 7-day trailing average</b>, ending on that day - not that day's own figure. A change made on a day therefore shows up gradually over the following week.</div></div>
+  <div class="legend faint">A circle marks a day with a logged change on this ad; hover or click it.</div>
+</div>
+<script id="trend-data" type="application/json">{{ {"points": trend.points, "marks": trend.marks, "grain": "daily"} | tojson }}</script>
+{% else %}<p class="note">No daily history for this ad in the range yet.</p>{% endif %}
+</details>
+<details class="sec"><summary><span class="st">Changes <span class="sub">(Changes Made to this ad on {{ platform_short(ad.platform) }})</span></span><span class="sn">{{ changes | length }}</span></summary>
+{% if changes %}
+<div class="sugwrap frz"><table class="sug">
+  <thead><tr><th>When</th><th>Change</th><th>Detail</th><th>Verdict at the time</th></tr></thead>
+  <tbody>{% for c in changes %}<tr>
+    <td class="mono">{{ c.detected_at | dtlocal | safe }}</td>
+    <td><span class="ct c-{{ c.change_type }}">{{ type_label.get(c.change_type, c.change_type) }}</span></td>
+    <td>{{ c.detail or '&mdash;' | safe }}</td>
+    <td>{% if c.verdict_before %}{{ c.verdict_before | verdict }}{% else %}&mdash;{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="note">No changes logged on this ad.</p>{% endif %}
+</details>
+<details class="sec"><summary><span class="st">Verdict history <span class="sub">(History of what verdicts the system assigned to this ad)</span></span><span class="sn">{{ streaks | length }}</span></summary>
+{% if streaks %}
+<div class="sugwrap frz"><table class="sug">
+  <thead><tr><th>Verdict</th><th>From</th><th>To</th><th class="r">Sweeps</th><th>Last reason</th></tr></thead>
+  <tbody>{% for s in streaks %}<tr>
+    <td><span class="vd v-{{ s.action }}">{{ s.label }}</span></td>
+    <td class="mono">{{ s.since | dtlocal | safe }}</td><td class="mono">{{ s.until | dtlocal | safe }}</td>
+    <td class="r">{{ s.sweeps }}</td><td class="faint">{{ s.reason }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="note">No verdict history stored for this ad yet.</p>{% endif %}
+</details>
+<details class="sec"><summary><span class="st">Suggestions history <span class="sub">(All suggestions previously given for this ad)</span></span><span class="sn">{{ shistory | length }}</span></summary>
+{% if shistory %}
+<div class="sugwrap frz"><table class="sug shist">
+  <thead><tr><th>Suggestion</th><th>Referenced ad</th><th>Reference client</th><th>Suggestion Details</th><th>First suggested</th><th>Last seen</th></tr></thead>
+  <tbody>{% for s in shistory %}<tr>
+    <td><span class="pill a-{{ s.kind }}">{{ s.label }}</span>{% if s.current %} <span class="faint">current</span>{% endif %}</td>
+    <td>{{ s.ref_ad or '&mdash;' | safe }}{% if s.ref_campaign %}<div class="faint">{{ s.ref_campaign }}</div>{% endif %}</td>
+    <td>{{ s.ref_client or '&mdash;' | safe }}</td>
+    <td class="what"><div class="fs">{{ s.final_text }}</div>{% if s.exact %}<div class="fs exact"><span class="xl">Exact Edit:</span> {{ s.exact }}</div>{% endif %}</td>
+    <td class="mono">{{ s.first_at | dtlocal | safe }}</td><td class="mono">{{ s.last_at | dtlocal | safe }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="note">No suggestion history stored for this ad yet. It fills from the next sweep on.</p>{% endif %}
+</details>
+{% if items %}
+<details class="sec"><summary><span class="st">Status history <span class="sub">(History of what actions the agents took on each verdict)</span></span><span class="sn">{{ items | length }}</span></summary>
+<div class="sugwrap frz"><table class="sug">
+  <thead><tr><th>Verdict</th><th>Since</th><th>Status</th><th>By</th><th>Confirmed</th><th>Closed</th></tr></thead>
+  <tbody>{% for i in items %}<tr>
+    <td>{{ i.action | verdict }}</td><td class="mono">{{ i.verdict_since | dtlocal | safe }}</td>
+    <td>{{ i.status }}{% if i.reject_reason %} <span class="faint">({{ i.reject_reason }}{% if i.reject_note %}: {{ i.reject_note }}{% endif %})</span>{% endif %}</td>
+    <td>{{ i.status_by or '&mdash;' | safe }}</td>
+    <td class="mono">{% if i.confirmed_at %}{{ i.confirmed_at | dtlocal | safe }} <span class="faint">({{ type_label.get(i.confirmed_type, i.confirmed_type) }})</span>{% else %}&mdash;{% endif %}</td>
+    <td>{% if i.closed_at %}{{ i.closed_reason }} {{ i.closed_at | dtlocal | safe }}{% else %}open{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+</details>
+{% endif %}
+<details class="sec"><summary><span class="st">AI Answers <span class="sub">(Every answer by AI for this Ad)</span></span>{% if llm %}<span class="sn">{{ llm | length }}</span>{% endif %}</summary>
+{% if llm %}
+<div class="card">
+  {% for sec in llm %}<div class="llms">
+    <div class="llmh"><span>{{ sec.title }}</span>{% if sec.meta %}<span class="llmm">{{ sec.meta }}</span>{% endif %}</div>
+    {% for k, v in sec.lines %}<div class="llml{% if not k %} solo{% endif %}">{% if k %}<span class="k">{{ k }}</span>{% endif %}<span class="v">{{ v }}</span></div>{% endfor %}
+  </div>{% endfor %}
+</div>
+{% else %}<p class="note">The model has not been asked anything about this ad yet.</p>{% endif %}
+</details>
+<details class="sec"><summary><span class="st">Current Creative and Settings</span></summary>
+<div class="card kv">
+  <span class="k">Description</span><span>{{ ad.creative_concept or '&mdash;' | safe }}</span>
+  <span class="k">Hook</span><span>{{ ad.creative_hook or '&mdash;' | safe }}</span>
+  <span class="k">Main content</span><span>{{ ad.creative_main or '&mdash;' | safe }}</span>
+  <span class="k">Format</span><span>{{ ad.creative_format or '&mdash;' | safe }}</span>
+  <span class="k">Offer in the creative</span><span>{{ ad.creative_offer or '&mdash;' | safe }}</span>
+  <span class="k">Ad copy</span><span>{{ ad.body or '&mdash;' | safe }}</span>
+  <span class="k">Spoken words</span><span>{{ ad.creative_transcript or '&mdash;' | safe }}</span>
+  <span class="k">Headline</span><span>{{ ad.title or '&mdash;' | safe }}</span>
+  <span class="k">Button</span><span>{{ ad.cta_type or '&mdash;' | safe }}</span>
+  <span class="k">Objective</span><span>{{ ad.objective or '&mdash;' | safe }}</span>
+  <span class="k">Destination</span><span>{{ ad.destination or '&mdash;' | safe }}</span>
+  <span class="k">Audience type</span><span>{{ ad.audience_type or '&mdash;' | safe }}</span>
+  <span class="k">Offer in copy</span><span>{{ ad.offer or '&mdash;' | safe }}</span>
+  <span class="k">Budget</span><span>{% if ad.adset_budget %}{{ ad.adset_budget | money }} {{ ad.adset_budget_kind }}{% else %}&mdash;{% endif %}</span>
+  <span class="k">Created</span><span class="mono">{{ ad.created_at | dtlocal | safe if ad.created_at else '&mdash;' | safe }}</span>
+  <span class="k">Last edited</span><span class="mono">{{ ad.last_edited_at | dtlocal | safe if ad.last_edited_at else '&mdash;' | safe }}</span>
+</div>
+</details>
+{% endif %}
+{% endblock %}
+
+{% block script %}
+{% if ad and trend.points %}{% include "_trendchart.html" %}{% endif %}
+<script>
+// A closed bar has no width, so a chart drawn inside it is drawn blind; opening it asks for a redraw.
+document.querySelectorAll('details.sec').forEach(function (d) {
+  d.addEventListener('toggle', function () { window.dispatchEvent(new Event('resize')); });
+});
+</script>
+{% endblock %}

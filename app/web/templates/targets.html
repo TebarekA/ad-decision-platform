@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Targets{% endblock %}
+{% block h1 %}Targets{% endblock %}
+{% block sub %}The numbers the Phase 2 verdicts judge against, one row per Meta client. An agreed cost per lead unlocks Cut and Scale; a lead target per period unlocks the volume route. Without a row, the board's 7-day CPL stands in as a provisional reference and the verdicts say so.{% endblock %}
+{% block style %}
+<style>
+.tg{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--t-sm)}
+.tg th{position:sticky;top:0;background:var(--surface);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);font-weight:600;color:var(--muted);white-space:nowrap}
+.tg td{padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tg td.r,.tg th.r{text-align:right;font-variant-numeric:tabular-nums}
+.tg input[type=number],.tg input[type=text]{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:6px;padding:5px 7px;background:var(--surface);color:var(--text);font:inherit;font-size:var(--t-sm)}
+.tg input[type=number]{max-width:110px}
+.tg input.note{min-width:160px}
+.tg button{border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:var(--t-xs);padding:5px 10px;border-radius:6px;cursor:pointer}
+.tg button:hover{background:var(--surface-2)}
+.tg .src{font-size:var(--t-xs);color:var(--faint);white-space:nowrap}
+.tg .who{font-size:var(--t-xs);color:var(--faint)}
+.tgsum{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 14px;color:var(--muted);font-size:var(--t-sm)}
+.tgsum b{color:var(--text)}
+.tgnote{margin:0 0 12px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);font-size:var(--t-sm)}
+.tgnote.ok{border-color:var(--good);color:var(--good);background:var(--good-bg)}
+.tgnote.bad{border-color:var(--bad);color:var(--bad);background:var(--bad-bg)}
+.tgwrap{overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+</style>
+{% endblock %}
+{% block body %}
+{% if saved == '1' %}<p class="tgnote ok">Saved. The next sweep judges against it; the client page recomputes it on the next view.</p>
+{% elif saved == '0' %}<p class="tgnote bad">Not saved - the store refused the write. Nothing changed.</p>{% endif %}
+{% if not persisted %}<p class="tgnote bad">No database configured, so targets cannot be stored here.</p>{% endif %}
+{%- if platforms and platforms | length > 1 %}
+<p class="tgnote">Platform:
+  {%- for name, label, on in platforms %} {% if on %}<b>{{ name }}</b>{% else %}<a href="{{ url_for('targets_page', platform=label) }}">{{ name }}</a>{% endif %}{% if not loop.last %} &middot;{% endif %}{% endfor %}
+</p>
+{%- endif %}
+<div class="tgsum">
+  <span><b>{{ clients | length }}</b> Meta clients</span>
+  <span><b>{{ configured }}</b> with an agreed cost per lead</span>
+  <span><b>{{ (clients | length) - configured }}</b> judged against the board's 7-day figure (provisional)</span>
+</div>
+<p class="tgnote">Targets are what the client agreed to, not what the account happens to be doing. Leave a field empty to clear it. The lead target is per period at client level; the engine scales it to the window it is judging.</p>
+<div class="tgwrap">
+<table class="tg">
+  <thead><tr>
+    <th scope="col">Client</th>
+    <th scope="col" class="r">Board CPL (7d)</th>
+    <th scope="col" class="r">Target CPL ($)</th>
+    <th scope="col" class="r">Lead target</th>
+    <th scope="col" class="r">per (days)</th>
+    <th scope="col">Note</th>
+    <th scope="col">Source</th>
+    <th scope="col"></th>
+  </tr></thead>
+  <tbody>
+  {% for c in clients %}
+  <tr>
+    <form method="post" action="{{ url_for('save_targets') }}" id="tg-{{ loop.index }}">
+      <input type="hidden" name="client_key" value="{{ c.client_key }}"><input type="hidden" name="client" value="{{ c.client }}"><input type="hidden" name="platform" value="{{ platform_label }}">
+    </form>
+    <td><a href="{{ url_for('ad_review', client=c.client) }}">{{ c.client }}</a></td>
+    <td class="r">{{ c.board_cpl | money }}</td>
+    <td class="r"><input form="tg-{{ loop.index }}" type="number" name="target_cpl" min="0" step="0.01" value="{{ c.target_cpl if c.target_cpl is not none else '' }}" aria-label="Target CPL for {{ c.client }}"{% if not can_edit %} disabled{% endif %}></td>
+    <td class="r"><input form="tg-{{ loop.index }}" type="number" name="lead_target" min="0" step="1" value="{{ c.lead_target if c.lead_target is not none else '' }}" aria-label="Lead target for {{ c.client }}"{% if not can_edit %} disabled{% endif %}></td>
+    <td class="r"><input form="tg-{{ loop.index }}" type="number" name="lead_period_days" min="1" step="1" value="{{ c.lead_period_days }}" aria-label="Lead period in days for {{ c.client }}"{% if not can_edit %} disabled{% endif %}></td>
+    <td><input form="tg-{{ loop.index }}" type="text" class="note" name="note" maxlength="300" value="{{ c.note or '' }}" placeholder="where the number came from"{% if not can_edit %} disabled{% endif %}></td>
+    <td class="src">{% if c.target_cpl is not none %}Agreed{% if c.set_by %} <span class="who">&middot; {{ c.set_by }}</span>{% endif %}{% else %}Board figure (provisional){% endif %}</td>
+    <td>{% if can_edit %}<button form="tg-{{ loop.index }}" type="submit">Save</button>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="faint" style="padding:20px 14px">No active Meta clients on the board.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

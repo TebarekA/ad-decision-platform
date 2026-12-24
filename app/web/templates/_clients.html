@@ -1,0 +1,167 @@
+{% set live_name = live_name if live_name is defined else 'Meta' %}
+{# The client list, with its ads inside it.
+
+   The client board used to answer "which client needs attention" and then send you to
+   a different page to find out which ad. Both questions are the same triage, one rung
+   apart, so a client row opens onto its own ads with the verdict already on each -
+   the same labels, and the same colours, the ad list shows.
+
+   A CSS grid rather than a table, because a <details> cannot live inside a <tbody>
+   without breaking the row model. Both the client row and its ad rows use the SAME
+   grid template, so the columns line up down the page. Collapsed by default: 84
+   clients expanded is 1,600 rows nobody asked for.
+
+   TWO independent orders, on purpose. The clients are ranked by the "Sort clients"
+   control in the filters, worst cost per lead first by default. The column headers
+   here sort the ADS INSIDE every client and leave the client order alone - they are
+   different questions, and one control doing both meant you could not ask the second
+   without losing your answer to the first.
+
+   Client figures are of two kinds and each says which under the number - totals for
+   money and volume, and the AD ACCOUNT's medians for the rates, because the account
+   median is what the engine judged each of these ads against.
+   They are computed over the client's WHOLE ad set, never the filtered slice, so an
+   ad filter cannot quietly restate a client's spend as the spend of four of its ads. #}
+
+{% import "_adcells.html" as cells with context %}
+
+{% macro adsort(label, key, cls="") %}
+  {%- set active = (ad_sort == key) %}
+  {%- set nxt = (('asc' if ad_dir == 'desc' else 'desc') if active else ad_sorts[key][1]) %}
+  <span class="{{ cls }}" role="columnheader">
+    <a class="asort{{ ' on' if active }}"
+       href="{{ qs(adsort=(none if key == 'urgency' else key), addir=(none if nxt == 'desc' else nxt), page=None) }}"
+       title="{% if colhelp(label) %}{{ colhelp(label) }} {% endif %}Sort the ads inside each client by {{ label | lower }}">{{ label
+      }}{% if active %}<span class="ar" aria-hidden="true">{{ ('&#9660;' if ad_dir == 'desc' else '&#9650;') | safe }}</span>{% endif %}</a>
+  </span>
+{% endmacro %}
+
+{# A manager's own board has no Ads manager column - every row would carry their own
+   name - and the grid template narrows by that slot (.noam, base.html). #}
+<div class="cx cxcli frz{{ ' noam' if is_manager else '' }}{{ ' nocr' if live_name != 'Meta' else '' }}" role="table" aria-label="Clients and their ads">
+  <div class="cxhead" role="row">
+    <span role="columnheader">Client <span class="sub">/ ad</span></span>
+    {{ adsort('Decision', 'urgency') }}
+    <span role="columnheader" class="stah" title="Pending, Done or Rejected, and whether the platform confirms it">Status</span>
+    <span role="columnheader" class="tiph">Suggestions</span>
+    <span role="columnheader" class="wrnh">Warnings</span>
+    {% if live_name == 'Meta' %}<span role="columnheader" class="crh" title="Creative description">Creative</span>{% endif %}
+    <span role="columnheader">Client success</span>
+    {% if not is_manager %}<span role="columnheader">Ads manager</span>{% endif %}
+    <span role="columnheader">Region</span>
+    {{ adsort('Spend', 'spend', 'r') }}
+    {{ adsort(live_name ~ ' CPL', 'cpl', 'r') }}
+    {# The board's hand-typed figure, beside Meta's and never reconciled with it -
+       the gap is the finding. Only a CLIENT has one, so ad rows leave it blank. #}
+    <span class="r" role="columnheader" title="{{ colhelp('Board CPL') }}">Board CPL</span>
+    {{ adsort('CPM', 'cpm', 'r') }}
+    {{ adsort('Click-thru', 'ctr', 'r') }}
+    {{ adsort('Opt-in', 'optin', 'r') }}
+    <span class="r" role="columnheader" title="{{ colhelp('Impressions') }}">Impressions</span>
+    <span class="r" role="columnheader" title="{{ colhelp('Age') }}">Age</span>
+    <span class="r" role="columnheader" title="{{ colhelp('Last edited') }}">Last edited</span>
+    {{ adsort('Freq', 'freq', 'r') }}
+    <span class="r" role="columnheader" title="{{ colhelp('All-clicks click-thru') }}">All-clicks<span class="u">click-thru</span></span>
+    <span class="r" role="columnheader" title="{{ colhelp('LP views') }}">LP views<span class="u">of clicks</span></span>
+    <span role="columnheader">Priority</span>
+  </div>
+
+  {% for row in rows %}
+  {% set g = client_ads.get((row.client or '').strip().lower()) %}
+  <details class="cxc">
+    <summary class="cxrow cxclient r-{{ row.priority_class }}" role="row">
+      <span class="cxname" role="cell">
+        {# The name opens the client's own page; anywhere else in the row expands it.
+           Two actions in one row, so the one that navigates has to look like a link -
+           an underline on hover, which is the only affordance a summary row offers. #}
+        <span class="nm"><span class="chev" aria-hidden="true"></span>
+          <a class="cxlink" href="{{ url_for('ad_review', client=row.client, days=window) }}"
+             title="Open {{ row.client }}"><b>{{ row.client }}</b></a></span>
+        <span class="tags">
+          {%- if row.priority_class == 'bad' %}<span class="needs">needs attention (High CPL)</span>{% endif %}
+          {%- if row.live_stale %}<span class="tag stale" title="Last swept more than six hours ago">stale</span>{% endif %}
+          {%- if row.live_status == 'unmatched' %}<span class="tag off" title="{{ row.live_detail or ('No ' ~ live_name ~ ' ad account resolved') }}">no {{ live_name }} account</span>
+          {%- elif row.live_status == 'no_ads' %}<span class="tag off">no active ads</span>{% endif %}
+          {%- if g %}<span class="who">{{ g.count }} ad{{ '' if g.count == 1 else 's' }}
+            {%- if g.shown is defined and g.shown | length != g.count %}, {{ g.shown | length }} matching{% endif %}</span>{% endif %}
+        </span>
+      </span>
+
+      <span role="cell" data-l="Decision">
+        {%- if g and g.needs_action %}<span class="vd v-cut">{{ g.needs_action }} to act on</span>
+        {%- elif g %}<span class="none">No ads to act on</span>
+        {%- else %}<span class="faint">&mdash;</span>{% endif %}
+        {%- if row.live_volume_state == 'missed' and row.live_expected_leads is not none %}<span class="vd sec v-under_delivery" title="The client's leads against the agreed rate over the window">Leads {{ row.live_client_leads }} of {{ '%.0f' | format(row.live_expected_leads) }} &mdash; short</span>{% endif %}</span>
+      <span role="cell" data-l=""></span>
+      {# The client's merged tips, as the client page groups them; the other two cells
+         are per-ad facts (warnings, creative) and stay blank on the client row. #}
+      <span role="cell" data-l="Suggestions">{{ cells.client_tips(g.tips if g else none, g.tip_count if g else 0) }}</span>
+      <span role="cell" data-l=""></span>{% if live_name == 'Meta' %}<span role="cell" data-l=""></span>{% endif %}
+
+      {# Who owns the client. On the client row only - an ad has no CSM. #}
+      <span class="tx" role="cell" data-l="Client success">{{ row.csm or "&mdash;" | safe }}</span>
+      {% if not is_manager %}<span class="tx" role="cell" data-l="Ads manager">{{ row.ads_manager or "&mdash;" | safe }}</span>{% endif %}
+      <span class="tx" role="cell" data-l="Region">{{ row.region or "&mdash;" | safe }}</span>
+
+      {# Money and volume are totals; the rates are the medians the engine judged
+         against. The label under each number is not decoration - a median CPM and a
+         blended one are different numbers and only one of them decided anything. #}
+      <span class="r n" role="cell" data-l="Spend">{{ (g.spend if g else row.live_spend) | money0 }}<i>total</i></span>
+      <span class="r n" role="cell" data-l="{{ live_name }} CPL">{{ (g.cpl if g else row.live_cpl) | money }}<i>blended</i></span>
+      <span class="r n" role="cell" data-l="Board CPL">{{ row.cpl | money }}</span>
+      <span class="r n" role="cell" data-l="CPM">{{ (g.cpm_median if g else row.live_cpm) | money }}<i>acct median</i></span>
+      <span class="r n" role="cell" data-l="Click-thru">{{ (g.ctr_median if g else row.live_ctr) | pct }}<i>acct median</i></span>
+      <span class="r n" role="cell" data-l="Opt-in">{{ (g.optin_median if g else row.live_opt_in) | pct }}<i>acct median</i></span>
+      <span class="r n" role="cell" data-l="Impressions">{{ g.impressions | num if g else '&mdash;' | safe }}<i>total</i></span>
+      {# Age, last edited and frequency belong to an AD. A client has none of them,
+         and an average of them would describe nothing. #}
+      <span class="r n" role="cell" data-l="Age"><span class="faint">&mdash;</span></span>
+      <span class="r n" role="cell" data-l="Last edited"><span class="faint">&mdash;</span></span>
+      <span class="r n" role="cell" data-l="Freq"><span class="faint">&mdash;</span></span>
+      <span class="r n" role="cell" data-l=""></span><span class="r n" role="cell" data-l=""></span>
+      <span role="cell" data-l="Priority"><span class="pill p-{{ row.priority_class }}"
+        title="{{ ('Judged on live ' ~ live_name ~ ' data') if row.priority_source == 'meta' else 'Judged on the Monday board figure' if row.priority_source == 'monday' else 'No cost per lead on either side' }}">{{ row.priority }}</span></span>
+    </summary>
+
+    {% if g %}
+    <div class="cxads">
+      {% for a in (g.shown if g.shown is defined else g.ads) %}
+      <div class="cxrow cxad a-{{ a.action }}" role="row">
+        <span class="cxname" role="cell">
+          {{ cells.adname(a.ad_id, a.ad_name, a.account_id, a.platform, a.campaign_id, a.adset_id) }}
+          {%- if a.campaign_name %}<span class="who">{{ a.campaign_name }}</span>{% endif %}</span>
+        <span role="cell" data-l="Decision">
+          {{ cells.pill_hover(a) }}</span>
+        <span role="cell" data-l="Status">{{ cells.status(a, request.full_path) }}</span>
+        <span role="cell" data-l="Suggestions">{{ cells.ai_tip(a) }}</span>
+        <span role="cell" data-l="{{ 'Warnings' if a.sanity_bad else '' }}">{{ cells.warnings(a) }}</span>
+        {% if live_name == 'Meta' %}<span role="cell" data-l="Creative">{{ cells.creative(a) }}</span>{% endif %}
+        {# The owner columns are the client's, not the ad's. #}
+        <span role="cell" data-l="Client success"></span>{% if not is_manager %}<span role="cell" data-l="Ads manager"></span>{% endif %}<span role="cell" data-l="Region"></span>
+        <span class="r n" role="cell" data-l="Spend">{{ a.spend | money0 }}</span>
+        <span class="r n" role="cell" data-l="{{ live_name }} CPL">{{ a.cpl | money }}</span>
+        {# An ad has no board figure. data-l="" also drops the cell on mobile. #}
+        <span class="r n" role="cell" data-l=""></span>
+        <span class="r n" role="cell" data-l="CPM">{{ a.cpm | money }}</span>
+        <span class="r n" role="cell" data-l="Click-thru">{{ a.ctr | pct }}</span>
+        <span class="r n" role="cell" data-l="Opt-in">{{ a.opt_in | pct }}</span>
+        <span class="r n" role="cell" data-l="Impressions">{{ a.impressions | num }}</span>
+        <span class="r n" role="cell" data-l="Age">{{ a.created_at | age | safe }}</span>
+        <span class="r n" role="cell" data-l="Last edited">{{ a.last_edited_at | shortdate | safe }}</span>
+        <span class="r n" role="cell" data-l="Freq">{{ '%.1f' | format(a.frequency) if a.frequency else '&mdash;' | safe }}</span>
+        <span class="r n" role="cell" data-l="All-clicks click-thru">{{ a.ctr_all | pct }}</span>
+        <span class="r n" role="cell" data-l="LP views">{{ a.lpv | pct }}</span>
+        <span role="cell" data-l="Priority"></span>
+      </div>
+      {% else %}
+      <div class="cxrow cxad" role="row">
+        <span class="cxname faint" role="cell">No ads match the ad filters.</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </details>
+  {% else %}
+  <p class="note">Nothing matches those filters.</p>
+  {% endfor %}
+</div>

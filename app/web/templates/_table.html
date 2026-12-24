@@ -1,0 +1,162 @@
+
+{% macro sorth(label, key, cls="", unit="") %}
+  {% set active = (sort_key == key) %}
+  {% set nxt = (('asc' if sort_dir == 'desc' else 'desc') if active else sorts[key][1]) %}
+  <th scope="col" class="{{ cls }}"
+      {%- if active %} aria-sort="{{ 'descending' if sort_dir == 'desc' else 'ascending' }}"{% endif %}>
+    {# Label and unit as ONE centred stack, inside the link. Outside it, the unit sat
+       flush against the cell edge while the label carried the link's padding. #}
+    {%- set help = colhelp(label, unit) %}
+    <a class="sort{{ ' on' if active }}" href="{{ qs(sort=key, dir=nxt, page=None) }}"
+       title="{% if help %}{{ help }} {% endif %}Sort by {{ label | lower }}{{ ', ' ~ ('low to high' if nxt == 'asc' else 'high to low') }}">
+      <span class="hstk"><span class="hl">{{ label }}
+        {%- if active %}<span class="ar" aria-hidden="true">{{ ('&#9660;' if sort_dir == 'desc' else '&#9650;') | safe }}</span>{% endif %}</span>
+        {%- if unit %}<span class="u">{{ unit }}</span>{% endif %}</span>
+    </a>
+  </th>
+{% endmacro %}
+
+{% macro dual(live, board, fmt) %}
+  {%- if live is not none -%}
+    <span class="lv">{{ live | format_as(fmt) }}</span>
+    {%- if board is not none %}<span class="bv" title="Monday board figure">{{ board | format_as(fmt) }}</span>{% endif -%}
+  {%- elif board is not none -%}
+    <span class="bv-only" title="Monday board figure - no live {{ live_name }} data for this client">{{ board | format_as(fmt) }}</span>
+  {%- else -%}
+    <span class="faint">&mdash;</span>
+  {%- endif -%}
+{% endmacro %}
+
+{% set live_name = live_name if live_name is defined else 'Meta' %}
+{% macro client_table(rows, stats, source, caption, labelled_by) %}
+{% set live = stats.live and stats.live.on %}
+<div class="tablewrap frz{{ ' has-live' if live }}" tabindex="0" role="region" aria-labelledby="{{ labelled_by }}">
+<table>
+  <caption class="sr-only">{{ caption }}</caption>
+  <thead><tr>
+    {{ sorth('Client', 'client') }}
+    {% if stats.has.platform %}{{ sorth('Service', 'platform') }}{% endif %}
+    {% if stats.has.csm %}{{ sorth('Client success', 'csm') }}{% endif %}
+    {# A manager sees only their own book, so a column repeating their own name says
+       nothing. GHL's "Primary contact" is a different fact and stays. #}
+    {% if not is_manager or source == 'ghl' %}{{ sorth('Primary contact' if source == 'ghl' else 'Ads manager', 'manager') }}{% endif %}
+    {{ sorth('Region', 'region') }}
+    {{ sorth('Spend', 'live_spend' if live else 'spend', 'r', 'total' if live else '') }}
+    {# Meta's CPL and the board's as two named columns, never merged or reconciled -
+       where they disagree, the gap is the finding. A board figure only exists at
+       client level, so ad tables carry no Board CPL column. #}
+    {% if live %}
+      {{ sorth(live_name ~ ' CPL', 'live_cpl', 'r', 'blended') }}
+      {{ sorth('Board CPL', 'cpl', 'r') }}
+    {% else %}
+      {{ sorth('CPL', 'cpl', 'r') }}
+    {% endif %}
+    {% if live %}
+      {{ sorth('CPM', 'live_cpm', 'r col-cpm', 'blended') }}
+      {{ sorth('Click-thru', 'live_ctr', 'r col-ctr', 'blended') }}
+      {{ sorth('Opt-in', 'live_optin', 'r col-optin', 'blended') }}
+      {# Not sortable, so no link - but the same padded, centred stack as its
+         neighbours, or this one header sits flush against the cell edge. #}
+      <th scope="col" class="r col-impr" title="{{ colhelp('Impressions', 'total') }}"><span class="thp"><span class="hstk"><span class="hl">Impressions</span><span class="u">total</span></span></span></th>
+      {{ sorth('To act on', 'action', 'r col-action', 'ads') }}
+    {% endif %}
+    {% if stats.has.spread %}<th scope="col" title="{{ colhelp('Ad-level spread') }}">Ad-level spread</th>{% endif %}
+    {% if stats.has.board_priority %}{{ sorth('Priority', 'priority') }}
+    {% elif stats.has.cpl or live %}<th scope="col">Priority</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="r-{{ r.priority_class }}">
+      <td class="client" data-l="Client" title="{{ r.client }}">
+        <a class="drill" href="{{ url_for('ad_review', client=r.client, days=window) }}"
+           title="Ad-by-ad review for {{ r.client }}">{{ r.client }}</a>
+        {#- Health is otherwise a coloured left edge only. A box-shadow is dropped
+            entirely in forced-colors mode and is invisible to a screen reader, so
+            the word goes in the row too. #}
+        {#- The attention rule, said in the row rather than only as a pill at the far
+            right of a table you have to scroll sideways to reach. #}
+        {%- if r.priority_class == 'bad' %}<span class="needs"
+            title="Cost per lead at or above 1.5x the {{ ('live ' ~ live_name) if r.priority_source == 'meta' else 'board' }} median across the whole book">needs attention (High CPL)</span>
+        {%- elif r.priority_class == 'warn' %}<span class="sr-only"> — {{ r.priority }}</span>{% endif %}
+        {%- if live and r.live_stale %} <span class="tag stale" title="Last swept more than six hours ago">stale</span>{% endif %}
+        {%- if live and r.live_status == 'unmatched' %} <span class="tag off" title="{{ r.live_detail or ('No ' ~ live_name ~ ' ad account resolved for this client') }}">no {{ live_name }} account</span>
+        {%- elif live and r.live_status == 'no_ads' %} <span class="tag off" title="The account resolved but has no active ads">no active ads</span>{% endif %}</td>
+      {% if stats.has.platform %}<td class="col-platform" data-l="Service">
+        <span class="svc">{{ r.platform or "&mdash;" | safe }}</span></td>{% endif %}
+      {% if stats.has.csm %}<td class="muted col-csm" data-l="Client success">{{ r.csm or "&mdash;" | safe }}</td>{% endif %}
+      {% if not is_manager or source == 'ghl' %}<td class="muted col-manager" title="{{ (r.contact if source == 'ghl' else r.ads_manager) or '' }}" data-l="{{ 'Primary contact' if source == 'ghl' else 'Ads manager' }}">{{ (r.contact if source == 'ghl' else r.ads_manager) or "&mdash;" | safe }}</td>{% endif %}
+      <td class="muted col-region" data-l="Region" title="{{ r.region }}">{{ r.region or "&mdash;" | safe }}</td>
+      <td class="r mono dual" data-l="Spend">{{ dual(r.live_spend, r.spend, 'money0') if live else r.spend | money0 }}</td>
+      {% if live %}
+        <td class="r mono" data-l="{{ live_name }} CPL">{{ r.live_cpl | money }}</td>
+        <td class="r mono" data-l="Board CPL">{{ r.cpl | money }}</td>
+      {% else %}
+        <td class="r mono" data-l="CPL">{{ r.cpl | money }}</td>
+      {% endif %}
+      {% if live %}
+        <td class="r mono col-cpm" data-l="CPM">{{ r.live_cpm | money }}</td>
+        <td class="r mono col-ctr" data-l="Click-thru">{{ r.live_ctr | pct }}</td>
+        <td class="r mono col-optin" data-l="Opt-in">{{ r.live_opt_in | pct }}</td>
+        <td class="r mono col-impr" data-l="Impressions">{{ r.live_impressions | num }}</td>
+        <td class="r mono col-action" data-l="To act on">
+          {%- if r.live_needs_action %}<a class="act" href="{{ url_for('ad_review', client=r.client, days=window) }}"
+             title="{{ r.live_needs_action }} ad{{ '' if r.live_needs_action == 1 else 's' }} the engine would act on">{{ r.live_needs_action }}</a>
+          {%- elif r.live_status == 'ok' %}<span class="faint">0</span>
+          {%- else %}<span class="faint">&mdash;</span>{% endif %}</td>
+      {% endif %}
+      {% if stats.has.spread %}<td class="col-spread" data-l="Ad-level spread">
+        {% if r.spread %}
+        <div class="spread" role="img" aria-label="Ad-level cost per lead from {{ r.spread.lo | money0 }} to {{ r.spread.hi | money0 }}, median {{ r.spread.mid | money }}">
+          <span class="faint mono" style="font-size:12px">{{ r.spread.lo | money0 }}</span>
+          <span class="bar"><i></i><b style="left:{{ r.spread.pos }}%"></b></span>
+          <span class="faint mono" style="font-size:12px">{{ r.spread.hi | money0 }}</span>
+        </div>
+        {% else %}<span class="faint">&mdash;</span>{% endif %}
+      </td>{% endif %}
+      {% if stats.has.board_priority %}<td class="col-priority" data-l="Priority">
+        {%- if r.board_priority %}<span class="pill b-{{ r.board_priority | priority_class }}">{{ r.board_priority }}</span>
+        {%- else %}<span class="faint">&mdash;</span>{% endif %}</td>
+      {% elif stats.has.cpl or live %}<td class="col-priority" data-l="Priority">
+        <span class="pill p-{{ r.priority_class }}"
+              title="{{ ('Judged on live ' ~ live_name ~ ' data') if r.priority_source == 'meta' else 'Judged on the Monday board figure' if r.priority_source == 'monday' else 'No cost per lead on either side' }}">{{ r.priority }}</span>
+        {%- if r.priority_source == 'monday' and live %}<span class="tag board" title="No live {{ live_name }} figure - ranked on the hand-typed board number">board</span>{% endif %}</td>{% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="14" class="faint" style="padding:22px 14px">
+      Nothing matches those filters. <a href="{{ qs(q=None, am=None, csm=None, region=None, platform=None, priority=None, flag=None, page=None) }}">Clear them</a>.
+    </td></tr>
+  {% endfor %}
+  </tbody>
+  {% if rows and active_platform %}
+  {% set tt = row_totals(rows) %}
+  <tfoot class="totals">
+    <tr>
+      <td class="lbl" data-l="Totals">Totals
+        <span class="u">{{ tt.rows }} row{{ '' if tt.rows == 1 else 's' }}</span></td>
+      {% if stats.has.platform %}<td class="col-platform" data-l=""></td>{% endif %}
+      {% if stats.has.csm %}<td class="col-csm" data-l=""></td>{% endif %}
+      {% if not is_manager or source == 'ghl' %}<td class="col-manager" data-l=""></td>{% endif %}
+      <td class="col-region" data-l=""></td>
+      <td class="r" data-l="Spend">{{ tt.spend | money0 }}
+        <span class="u">{{ 'live' if tt.live else 'board' }}</span></td>
+      <td class="r" data-l="{{ (live_name ~ ' CPL') if live else 'CPL' }}">{{ tt.cpl | money }}
+        <span class="u">blended</span></td>
+      {# The board column has no honest total: its cells carry six different time
+         windows, and summing them would invent a number. #}
+      {% if live %}<td class="r" data-l=""></td>{% endif %}
+      {% if live %}
+        <td class="r col-cpm" data-l="CPM">{{ tt.cpm | money }}<span class="u">blended</span></td>
+        <td class="r col-ctr" data-l="Click-thru">{{ tt.ctr | pct }}<span class="u">blended</span></td>
+        <td class="r col-optin" data-l="Opt-in">{{ tt.opt_in | pct }}<span class="u">blended</span></td>
+        <td class="r col-impr" data-l=""></td>
+        <td class="r col-action" data-l="To act on">{{ tt.needs_action | num if tt.needs_action else '0' }}
+          <span class="u">ads</span></td>
+      {% endif %}
+      {% if stats.has.spread %}<td class="col-spread" data-l=""></td>{% endif %}
+      {% if stats.has.board_priority or stats.has.cpl or live %}<td class="col-priority" data-l=""></td>{% endif %}
+    </tr>
+  </tfoot>
+  {% endif %}
+</table>
+</div>
+{% endmacro %}

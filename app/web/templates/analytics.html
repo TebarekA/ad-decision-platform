@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Analytics &middot; AdPilot{% endblock %}
+{% block style %}
+.back{display:inline-flex;align-items:center;gap:7px;text-decoration:none;
+  color:var(--muted);font-size:var(--t-sm);padding:7px 12px;border-radius:10px;
+  border:1px solid var(--border);background:var(--surface);margin:0 0 14px}
+.back:hover{background:var(--surface-2);color:var(--text)}
+.panel{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+  box-shadow:var(--shadow);padding:18px 20px;margin:0 0 18px}
+.panel h2{margin:0 0 4px;font-size:var(--t-lg)}
+.panel table thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:inset 0 -1px 0 var(--border)}
+.sub{color:var(--muted);font-size:var(--t-sm);margin:0 0 16px;max-width:62ch;line-height:1.5}
+.caveat{color:var(--faint);font-size:var(--t-xs);margin:14px 0 0;max-width:70ch;
+  line-height:1.5;border-top:1px solid var(--border);padding-top:12px}
+.modes{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}
+.modes a{font-size:var(--t-sm);padding:5px 12px;border-radius:999px;text-decoration:none;
+  border:1px solid var(--border);color:var(--muted);background:var(--surface-2)}
+.modes a.on{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.bar{display:grid;grid-template-columns:120px 1fr 96px;gap:12px;align-items:center;
+  padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 45%,transparent)}
+.bar:last-child{border-bottom:none}
+.bar .lbl{font-size:var(--t-sm);font-weight:600;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.bar .lbl small{display:block;font-weight:400;color:var(--faint);font-size:var(--t-xs)}
+.track{background:var(--surface-2);border-radius:6px;height:20px;overflow:hidden}
+.fill{height:100%;border-radius:6px;background:var(--accent);min-width:2px}
+.fill.thin{background:var(--faint)}
+.bar .val{text-align:right;font-variant-numeric:tabular-nums;font-size:var(--t-sm);
+  font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:var(--t-md)}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid
+  color-mix(in srgb,var(--border) 55%,transparent)}
+th{font-size:var(--t-xs);text-transform:uppercase;letter-spacing:.05em;
+  color:var(--faint);font-weight:600;background:var(--surface-2)}
+/* headers and their numbers share an edge; the header was left-aligned over right-aligned figures */
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:none}
+.note{color:var(--muted);font-size:var(--t-sm);padding:22px;text-align:center}
+.policy{display:inline-block;margin-top:10px;font-size:var(--t-xs);color:var(--faint);
+  background:var(--surface-2);border-radius:8px;padding:6px 10px}
+{% endblock %}
+
+{% block body %}
+<a class="back" href="/">&larr; Back to the board</a>
+
+{% if note %}<div class="panel"><p class="note">{{ note }}</p></div>{% endif %}
+
+{% if regional.bars %}
+<section class="panel">
+  <h2>Performance by region</h2>
+  <p class="sub">What each market actually costs. Regions with fewer than
+    {{ regional.min_clients }} clients are grouped together, because one client's ads
+    wearing a region's name is not a market.</p>
+
+  <div class="modes">
+    {% for key, label in [('cpm','CPM'),('ctr','Click-through'),('cpl','Cost per lead')] %}
+      <a href="?metric={{ key }}" class="{{ 'on' if regional.metric == key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  {% set vals = regional.bars | map(attribute=regional.metric) | select('defined') | list %}
+  {% set top = (vals | reject('none') | list | max) if (vals | reject('none') | list) else 0 %}
+  {% for b in regional.bars %}
+    {% set v = b[regional.metric] %}
+    <div class="bar">
+      <div class="lbl">{{ b.region }}
+        <small>{{ b.clients }} client{{ '' if b.clients == 1 else 's' }},
+          {{ b.ads }} ad{{ '' if b.ads == 1 else 's' }}{% if b.climate %} &middot;
+          {{ b.climate.replace('_',' ') }}{% endif %}</small>
+      </div>
+      <div class="track">
+        {% if v is not none and top %}
+          {# Bars under a tenth of the leader are drawn muted: at that width the
+             length carries no information and colour would imply one. #}
+          <div class="fill {{ 'thin' if (v / top) < 0.1 }}"
+               style="width:{{ (v / top * 100) | round(1) }}%"></div>
+        {% endif %}
+      </div>
+      <div class="val">
+        {% if v is none %}&mdash;
+        {% elif regional.metric == 'ctr' %}{{ (v * 100) | round(2) }}%
+        {% else %}${{ v | round(2) }}{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+  <p class="caveat">{{ regional.caveat }}</p>
+</section>
+{% endif %}
+
+{% if lag.by_verdict %}
+<section class="panel">
+  <h2>Does the team act on this?</h2>
+  <p class="sub">Every verdict the engine has issued, and how often an ad changed
+    afterwards. This is the record that would justify the system being trusted with
+    more, and the list below is the input to the weekly review.</p>
+
+  <table>
+    <thead><tr>
+      <th>Verdict</th><th class="n" title="{{ colhelp('Issued') }}">Issued</th><th class="n" title="{{ colhelp('Acted on') }}">Acted on</th>
+      <th class="n" title="{{ colhelp('Agreement') }}">Agreement</th><th class="n" title="{{ colhelp('Median lag') }}">Median lag</th>
+    </tr></thead>
+    <tbody>
+    {% for r in lag.by_verdict %}
+      <tr>
+        <td>{{ r.verdict.replace('_',' ') }}</td>
+        <td class="n">{{ r.said }}</td>
+        <td class="n">{{ r.acted }}</td>
+        <td class="n">{{ (r.agreement * 100) | round(0) | int if r.agreement is not none else '&mdash;' | safe }}{% if r.agreement is not none %}%{% endif %}</td>
+        <td class="n">{{ (r.median_lag_hours | round(0) | int ~ 'h') if r.median_lag_hours is not none else '&mdash;' | safe }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <span class="policy">{{ lag.actor_policy }}</span>
+  <p class="caveat">{{ lag.limit }}</p>
+</section>
+{% endif %}
+
+{% if figures and figures.total %}
+<section class="panel">
+  <h2>What the team did with it</h2>
+  <p class="sub">Every verdict that asked for something in the last 30 days, by what the
+    team marked and whether Meta confirmed it. Confirmation is the change that acts on the
+    verdict: a stop for Cut, an edit for the change-the-ad verdicts, a budget increase for
+    Scale.</p>
+  <table>
+    <thead><tr>
+      <th>Verdict</th><th class="n">Items</th><th class="n" title="Still pending">Pending</th>
+      <th class="n" title="Pending for more than 48 hours">Over 48h</th>
+      <th class="n" title="Marked Done, no confirming change yet">Done, not confirmed</th>
+      <th class="n" title="Marked Done and Meta shows the change">Done and confirmed</th>
+      <th class="n">Rejected</th>
+    </tr></thead>
+    <tbody>
+    {% for r in figures.by_verdict %}
+      <tr>
+        <td>{{ r.verdict.replace('_',' ') }}</td>
+        <td class="n">{{ r.n }}</td><td class="n">{{ r.pending }}</td><td class="n">{{ r.stale }}</td>
+        <td class="n">{{ r.done }}</td><td class="n">{{ r.confirmed }}</td><td class="n">{{ r.rejected }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if figures.reasons %}
+  <p class="sub">Why verdicts were rejected:
+    {% for reason, n in figures.reasons %}<b>{{ reason }}</b> {{ n }}{{ '; ' if not loop.last }}{% endfor %}.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% if sfigures and sfigures.total %}
+<section class="panel">
+  <h2>Suggestions acted on</h2>
+  <p class="sub">Every suggestion open for a client in the last 30 days, by kind, and what the
+    team marked on it: Testing while it runs, Done when it is in, Rejected with a reason.</p>
+  <table>
+    <thead><tr><th>Kind</th><th class="n">Items</th><th class="n">Pending</th><th class="n">Testing</th><th class="n">Done</th><th class="n">Rejected</th></tr></thead>
+    <tbody>
+    {% for r in sfigures.by_kind %}
+      <tr><td>{{ r.kind }}</td><td class="n">{{ r.n }}</td><td class="n">{{ r.pending }}</td><td class="n">{{ r.testing }}</td><td class="n">{{ r.done }}</td><td class="n">{{ r.rejected }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if disagreements %}
+<section class="panel">
+  <h2>Said cut, still running</h2>
+  <p class="sub">Each of these is either a rule of ours that is wrong, or something the
+    team knows that nobody wrote down. Both are worth finding.</p>
+  <table>
+    <thead><tr>
+      <th>Client</th><th>Ad</th><th class="n" title="{{ colhelp('Days') }}">Days</th><th class="n" title="{{ colhelp('Spend since') }}">Spend since</th>
+    </tr></thead>
+    <tbody>
+    {% for d in disagreements %}
+      <tr>
+        <td>{{ d.client }}</td>
+        <td>{{ d.ad_name or d.ad_id }}</td>
+        <td class="n">{{ d.days }}</td>
+        <td class="n">{{ ('$' ~ (d.spend | round(0) | int)) if d.spend else '&mdash;' | safe }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}
